@@ -1,0 +1,10 @@
+name: show event safely
+on: pull_request_target
+permissions: {contents: read}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          EVENT: ${{ toJSON(github.event.pull_request) }}
+        run: echo "$EVENT" > event.json

@@ -222,6 +222,12 @@ CASES["TW-CI2"] = {
             "        with:\n          script: |\n            const c = `${{ github.event.comment.body }}`;\n            console.log(c)\n"}),
   "evades_tojson_event": (E, "toJSON(github.event) expanded into run: carries every attacker field; should fire.",
       {_WF: "on: pull_request_target\npermissions: {contents: read}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo '${{ toJSON(github.event) }}' > ev.json\n"}),
+  "evades_tojson_issue": (E, "toJSON(github.event.issue) under an issues trigger expanded into run:; should fire.",
+      {_WF: "on: issues\npermissions: {contents: read}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo '${{ toJSON(github.event.issue) }}' > ev.json\n"}),
+  "evades_tojson_pull_request": (E, "toJSON(github.event.pull_request) expanded into run: under pull_request_target; should fire.",
+      {_WF: "on: pull_request_target\npermissions: {contents: read}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo '${{ toJSON(github.event.pull_request) }}' > ev.json\n"}),
+  "fp_tojson_via_env": (F, "toJSON(github.event.pull_request) passed through env: and quoted in the script; safe; should not fire.",
+      {_WF: "on: pull_request_target\npermissions: {contents: read}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          EVENT: ${{ toJSON(github.event.pull_request) }}\n        run: echo \"$EVENT\"\n"}),
   "evades_review_body_anchor": (E, "Review comment body via YAML anchor &cmd reused in run:; should fire.",
       {_WF: "on: pull_request_review_comment\npermissions: {contents: read}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: x\n        run: &cmd |\n          echo \"${{ github.event.comment.body }}\"\n      - run: *cmd\n"}),
   "fp_body_via_env": (F, "Title passed through env: and used as \"$TITLE\" (the recommended fix); should not fire.",
@@ -254,4 +260,19 @@ CASES["TW-GATE1"] = {
   "fp_pandas_isna_guard": (F, "Tolerance check guarded by pd.isna (not math.isnan); should not fire.",
       {"match.py": "import pandas as pd\ndef three_way(a, b, tol=0.01):\n    if pd.isna(a) or pd.isna(b):\n        return 'MISMATCH'\n"
                    "    if abs(a - b) > tol:\n        return 'MISMATCH'\n    return 'MATCH'\n"}),
+}
+
+# Red-team cases for the offline dependency gate (tripwire.deps), run with a stub pip-audit on PATH.
+# Each entry: (kind, readme, files, {"rc": int, "stdout": str, "stderr": str}).
+DEPS_CASES = {
+  "evades_pinned_vulnerable": (E, "Pinned vulnerable package; pip-audit prints the table on stdout, the summary on stderr and exits 1; deps must fail.",
+      {"requirements.txt": "requests==2.31.0\n"},
+      {"rc": 1, "stdout": "Name Version ID Fix Versions\n---- ------- -- ------------\nrequests 2.31.0 PYSEC-0000 2.32.0\n",
+       "stderr": "WARNING: informational\nFound 6 known vulnerabilities in 1 package\n"}),
+  "fp_unpinned_unresolvable": (F, "Unpinned requirements; pip-audit exits 1 with no vulnerability report; deps should warn and exit 0.",
+      {"requirements.txt": "requests>=2\n"},
+      {"rc": 1, "stdout": "", "stderr": "ERROR: Could not find a version that satisfies the requirement\n"}),
+  "fp_clean": (F, "No known vulnerabilities; pip-audit exits 0; deps should exit 0.",
+      {"requirements.txt": "requests==2.32.4\n"},
+      {"rc": 0, "stdout": "No known vulnerabilities found\n", "stderr": ""}),
 }
