@@ -1,0 +1,8 @@
+name: show event
+on: pull_request_target
+permissions: {contents: read}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo '${{ toJSON(github.event) }}' > event.json

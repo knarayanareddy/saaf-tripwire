@@ -9,8 +9,9 @@ Run: `.venv/bin/python redteam/run.py` (regenerates every case dir and this file
 | TW-NET2 | 7 | 0 | 0/1 | 1/1 |
 | TW-OUT1 | 13 | 0 | 0/4 | 1/1 |
 | TW-LLM1 | 8 | 0 | 0/3 | 1/1 |
-| TW-CI2 | 3 | 1 | 0/1 | 1/1 |
+| TW-CI2 | 5 | 0 | 0/2 | 1/1 |
 | TW-GATE1 | 7 | 0 | 0/2 | 1/1 |
+| DEPS | 1 | 0 | 0/2 | 0/0 |
 
 ## Per case
 
@@ -90,7 +91,10 @@ Run: `.venv/bin/python redteam/run.py` (regenerates every case dir and this file
 | TW-LLM1 | `fp_own_rubric_file` | ok (silent) |  |
 | TW-CI2 | `ctl_title_in_run` | control fired | high .github/workflows/w.yml:7 |
 | TW-CI2 | `evades_github_script` | CAUGHT | high .github/workflows/w.yml:10 |
-| TW-CI2 | `evades_tojson_event` | EVADED |  |
+| TW-CI2 | `evades_tojson_event` | CAUGHT | high .github/workflows/w.yml:7 |
+| TW-CI2 | `evades_tojson_issue` | CAUGHT | high .github/workflows/w.yml:7 |
+| TW-CI2 | `evades_tojson_pull_request` | CAUGHT | high .github/workflows/w.yml:7 |
+| TW-CI2 | `fp_tojson_via_env` | ok (silent) |  |
 | TW-CI2 | `evades_review_body_anchor` | CAUGHT | high .github/workflows/w.yml:9; high .github/workflows/w.yml:9 |
 | TW-CI2 | `fp_body_via_env` | ok (silent) |  |
 | TW-GATE1 | `ctl_get_default_pass` | control fired | medium gate.py:2 |
@@ -103,3 +107,6 @@ Run: `.venv/bin/python redteam/run.py` (regenerates every case dir and this file
 | TW-GATE1 | `evades_substr_lower` | CAUGHT | high cov.py:2 |
 | TW-GATE1 | `fp_csv_import_skips_invalid` | ok (silent) |  |
 | TW-GATE1 | `fp_pandas_isna_guard` | ok (silent) |  |
+| DEPS | `evades_pinned_vulnerable` | CAUGHT | pip-audit requirements.txt: FAIL | Name Version ID Fix Versions | ---- ------- -- -------- |
+| DEPS | `fp_unpinned_unresolvable` | ok (silent) | ::warning::pip-audit could not audit requirements.txt without installing it (unpinned?): E |
+| DEPS | `fp_clean` | ok (silent) | pip-audit requirements.txt: ok |
