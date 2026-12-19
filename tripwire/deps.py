@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build", ".tripwire-src"}
-VULN_REPORT = re.compile(r"\bFound\s+\d+\s+known\s+vulnerabilit", re.IGNORECASE)
+VULN_REPORT = re.compile(r"Found \d+ known vulnerabilit", re.IGNORECASE)
 
 
 def _files(root: Path, pattern: str):

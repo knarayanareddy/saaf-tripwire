@@ -21,9 +21,7 @@ TAINT = re.compile(
 # full_name / repository names cannot carry shell metacharacters
 SAFE_NAME = re.compile(r"\.(full_name|repo\.name|repository\.name)\b")
 # toJSON(github.event) or toJSON(github.event.issue) serialises every field, including attacker text.
-TOJSON_TAINT = re.compile(
-    r"\$\{\{[^}]*?\btoJSON\s*\(\s*github\.event(?:\.[A-Za-z0-9_-]+)*\s*\)[^}]*\}\}",
-    re.IGNORECASE)
+TOJSON_TAINT = re.compile(r"\$\{\{[^}]*\btoJSON\s*\(\s*github\.event\b", re.IGNORECASE)
 UNTRUSTED_TRIGGERS = {"pull_request_target", "issues", "issue_comment", "discussion", "discussion_comment",
                       "workflow_run", "pull_request_review", "pull_request_review_comment"}
 HEAD_CHECKOUT = re.compile(r"github\.event\.pull_request\.head\.(sha|ref)|github\.head_ref|refs/pull/|"
@@ -38,9 +36,10 @@ def check(ctx: Context) -> list[Finding]:
         for st in wf.steps():
             for ln, text in st.run_lines():
                 m = TAINT.search(text)
-                tm = None if m else TOJSON_TAINT.search(text)
-                if (m and not SAFE_NAME.search(m.group(1))) or (tm and not SAFE_NAME.search(tm.group(0))):
-                    what = m.group(1) if m else "toJSON over the GitHub event"
+                what = m.group(1) if m and not SAFE_NAME.search(m.group(1)) else None
+                if what is None and TOJSON_TAINT.search(text):
+                    what = "toJSON over the GitHub event"
+                if what is not None:
                     out.append(Finding(
                         RULE["id"], "high" if untrusted else "medium", wf.rel, ln,
                         f"Attacker-controlled {what} is expanded directly into a script (job '{st.job}').",
