@@ -44,7 +44,7 @@ Fixing one repo doesn't stop the next one repeating the mistake. A guard that ev
 - **Deterministic and offline.** It makes no AI calls, so the same code always gets the same answer, in a few seconds per repo.
 - **Reads the full git history**, so a key deleted last month still gets caught.
 - **Never prints a secret.** Values are masked after 4 characters.
-- **Tested both ways.** Each rule has examples that must trigger it and safe examples that must not. 377 tests in total.
+- **Tested both ways.** Each rule has examples that must trigger it and safe examples that must not. 405 tests in total.
 - **Attacked on purpose.** A red-team agent wrote code designed to slip past each rule. Every trick it found became a new test, until it stopped getting through.
 
 ### 1. The CI check: blocks the bad change
@@ -76,6 +76,7 @@ Some weaknesses only show up when an agent runs. The skill covers those:
 - **`tripwire.fence`** wraps every auditee document in a tag with a random ID before it reaches the AI. A planted instruction stays inside the tag as data and can't pose as the auditor. Variants that tried to break out in the audit are blocked, including the fake closing tag, the newline inside the tag, the code-block escape and the forged "auditor context" block.
 - **`check_quotes`** checks that every quote the AI claims is "verbatim" really appears in the source document. Made-up quotes are rejected.
 - **The audit method on one page:** map every entry point, attack each one, prove each finding with a test that fails before the fix and passes after, let an independent checker try to disprove it, and report honestly what was not checked.
+- **Audit evidence in the product:** the report schema, coverage ledger template and verifier ship in `tripwire.audit`. Run `tripwire audit verify findings.json --ledger coverage-ledger.json --root .` to check the structure, ledger statuses and trace files without running probe commands.
 
 ## How it works across all repositories
 1. **One source of truth.** The rules live in one repo, `SAAF-Project/saaf-tripwire`. Improve a rule once and every repo gets it.
@@ -88,7 +89,7 @@ Some weaknesses only show up when an agent runs. The skill covers those:
   - **Before:** the note reaches the AI as an instruction, a made-up quote is accepted, and the report says PASS.
   - **After:** the note stays inside the data tag, `check_quotes` rejects the quote, and the result fails safe.
 - **On the real repos:** Tripwire flags the same file for **32 of the 65** confirmed weaknesses in the register, including 22 of the 40 live-tested ones.
-- **377 tests pass**, and Tripwire passes its own scan at `--fail-on medium`.
+- **405 tests pass**, and Tripwire passes its own scan at `--fail-on medium`.
 
 ## What it does not do
 - It doesn't replace an audit. Static rules can't see everything: business logic, live AI behaviour and how the app is deployed still need a person or an agent. That is what the skill's method is for.

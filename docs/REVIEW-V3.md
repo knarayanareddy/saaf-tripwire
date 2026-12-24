@@ -46,7 +46,7 @@ code runs in the job that writes the verdict. Signing is now push-only (design f
 ## Verification
 | Check | Result |
 |---|---|
-| Tests | 377 passed (328 original, 40 new in 0.3.0, plus 9 follow-up regression cases) |
+| Tests | 405 passed (328 original, 40 new in 0.3.0, 9 follow-up regression cases, 28 for the later AGT1/AGT3 and audit-verifier work) |
 | Self-scan `--fail-on medium` with baseline, full history | 0 findings |
 | Criteria verdict with baseline | PASS 3/3 |
 | `docs/review/repro-2026-11-16.sh` | exit 0 |
@@ -63,13 +63,20 @@ One false positive was found during that last run and fixed before release: the 
 - The 50-repository recall table was not re-run (it needs the SAAF repositories). It still describes 0.1.0.
 - Windows and macOS were not tested.
 
+## Fixed after this review
+- **TW-AGT3:** a payload spread one selector per visible character is now flagged. Interleaved selectors are
+decoded with both common byte mappings; normal emoji variation selectors stay quiet.
+- **TW-AGT1:** `npm`/`pnpm`/`yarn`/`bun` scripts are followed through `package.json`; `python -m` servers
+  that are not local or standard-library modules are flagged; `docker compose run` is followed to the
+  compose service image.
+- **R-08:** the product now ships the six-phase audit report schema, coverage ledger schema and starter
+  template, and a deterministic verifier (`tripwire audit verify`). The self-audit validator now calls the
+  product verifier. The verifier checks structure, ledger statuses and optional trace files/lines; it does
+  not run probe commands.
+- The 2026-12-24 evidence items are addressed: README, HOW-IT-WORKS and the pitch use the shipped
+  65-finding register; the legacy 0.1.0 corpus is labelled in `docs/evidence/README.md`; legacy `SA-20+`
+  IDs are marked historical; all 20 rules have evidence pages; and the pitch placeholders are filled.
+- `LICENSE` (MIT) is present.
+
 ## Still open
 1. `--allow-exec` is not a sandbox. Code under test still runs as the same user as the guard.
-2. TW-AGT3 flags *stacked* selectors. A payload spread one selector per visible character would pass.
-3. TW-AGT1 does not follow `package.json` scripts, `python -m` servers or `docker compose run`.
-4. From the 2026-12-24 review: the product still does not ship the six-phase audit schema, ledger and
-   verifier; that machinery lives only under `docs/self-audit/` (R-08). The other evidence items are
-   addressed: README, HOW-IT-WORKS and the pitch use the shipped 65-finding register; the legacy 0.1.0
-   corpus is labelled in `docs/evidence/README.md`; legacy `SA-20+` IDs are marked historical; all 20 rules
-   have evidence pages; and the pitch placeholders are filled.
-5. Resolved: `LICENSE` (MIT) is present.

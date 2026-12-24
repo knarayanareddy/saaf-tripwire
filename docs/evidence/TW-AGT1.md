@@ -14,3 +14,8 @@ register finding is mapped to it. The rule comes from review V2-05 and the MCP t
 Positive and safe cases are in `tests/test_v2.py` and `tests/test_v3.py`. The v0.3.0 cases cover Codex TOML,
 Gemini/Claude settings, shell wrappers (`cmd /c`, `env`, `sh -c`), `uv tool run`, `npm exec`, unpinned Docker
 images, process substitution and `curl | sudo -E /bin/bash`.
+
+Later follow-up cases cover launchers that hide the real command: `npm`/`pnpm`/`yarn`/`bun` scripts resolved
+through `package.json` (including chained compose scripts and remote-exec scripts), `python -m` modules that
+are not local or standard-library code, and `docker compose run` services whose image is unpinned or missing
+a fixed tag. Pinned scripts, pinned images, local Python modules and standard-library modules stay quiet.

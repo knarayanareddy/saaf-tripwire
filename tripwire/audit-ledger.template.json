@@ -1,0 +1,15 @@
+{
+  "target": "replace-with-target",
+  "commit": "replace-with-pinned-commit",
+  "units": [
+    {
+      "id": "U01",
+      "surface": "replace with an attack surface",
+      "boundary": "B1",
+      "subsystem": "replace with the subsystem",
+      "class": "quality",
+      "status": "out_of_scope",
+      "reason": "replace with the named reason this unit is not covered"
+    }
+  ]
+}

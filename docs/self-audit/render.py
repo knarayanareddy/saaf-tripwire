@@ -56,9 +56,11 @@ def report() -> str:
         "(`textconv`, `core.fsmonitor`), and the shipped action could not start at all because its "
         "only runtime dependency was undeclared and `--no-deps` skipped it.")
     out.append("")
-    out.append("This audit also demonstrates the repo's missing phase-4/5 machinery: `findings.json` is "
-               "schema-validated and every record re-probed by `probes/`, but that machinery lives in this "
-               "audit directory, **not in the product** (R-08 still stands).")
+    out.append("This audit also demonstrated the repo's missing phase-4/5 machinery: `findings.json` is "
+               "schema-validated and every record re-probed by `probes/`, but that machinery lived in this "
+               "audit directory, **not in the product** when the audit ran. R-08 is now fixed: the report "
+               "schema, coverage ledger schema/template and verifier ship in `tripwire.audit` "
+               "(`tripwire audit`), and `docs/self-audit/validate.py` calls the product verifier.")
     out.append("")
     out.append("## Confirmed")
     out.append("")

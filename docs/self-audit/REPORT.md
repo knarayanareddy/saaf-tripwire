@@ -6,7 +6,7 @@
 
 The guard's *detection* logic holds up; its *delivery* and *evidence integrity* did not. 9 confirmed defects (4 high, 3 medium, 2 low), all 9 now fixed or mitigated (8 fixed, 1 mitigated); 5 candidates disproved; 3 facts still unresolved. The most serious are not in the rules: a hostile repo could execute code through git (`textconv`, `core.fsmonitor`), and the shipped action could not start at all because its only runtime dependency was undeclared and `--no-deps` skipped it.
 
-This audit also demonstrates the repo's missing phase-4/5 machinery: `findings.json` is schema-validated and every record re-probed by `probes/`, but that machinery lives in this audit directory, **not in the product** (R-08 still stands).
+This audit also demonstrated the repo's missing phase-4/5 machinery: `findings.json` is schema-validated and every record re-probed by `probes/`, but that machinery lived in this audit directory, **not in the product** when the audit ran. R-08 is now fixed: the report schema, coverage ledger schema/template and verifier ship in `tripwire.audit` (`tripwire audit`), and `docs/self-audit/validate.py` calls the product verifier.
 
 ## Confirmed
 
