@@ -1,20 +1,23 @@
 # SAAF Tripwire
 
-**One guard that stops the bad actors we actually found.** Built from a probe-backed security audit of all
-50 SAAF-Project repositories, it runs in seconds on every push and on every pull request.
+**One guard that stops the bad actors we actually found.** Built from a probe-backed security audit of the
+SAAF-Project organisation (65 confirmed findings across 45 pinned repositories), it runs in seconds on every
+push and on every pull request.
 
 ## The problem
 SAAF agents read documents written by the people they audit, run on laptops and shared servers, and ship through
 GitHub Actions. That makes three kinds of bad actor real: someone on the same network or a web page in the
 operator's browser, an auditee who plants text in a document, and anyone who can touch the CI supply chain.
 
-## What we found across 50 repos
-We audited every repository and only counted what we could execute: **44 confirmed findings** (6 high,
-17 medium, 21 low), **40 rejected candidates** with the payload that disproved them, **114 deterministic
-probes**, and all **44 fixes proven in a staging copy** (vulnerable before, fixed after). Examples:
-servers on `0.0.0.0` with no login, `CORS *` letting any web page drive a local agent, real API keys left in
-git history, a CI guard that the scanned repo could replace with its own code, and agents that accepted
-quotes that never existed in the source.
+## What we found across 45 repos
+We pinned 45 repositories by commit SHA and recorded **65 confirmed findings** (5 critical, 32 high,
+28 medium): **40 proven with an executed probe**, **24 found by a rule sweep**, and **1 at organisation
+level**. We also recorded **84 rejected candidates** with the observation that disproved them. In staging
+copies, **38 fixes were shown to work** (vulnerable before, fixed after); two more were recorded from an
+already-patched baseline. Every finding is written out in `docs/FINDINGS-REGISTER.md`. Examples: servers on
+`0.0.0.0` with no login, `CORS *` letting any web page drive a local agent, real API keys left in git
+history, a CI guard that the scanned repo could replace with its own code, and agents that accepted quotes
+that never existed in the source.
 
 ## One guard, three ways to use it
 Tripwire is one deterministic Python engine (offline, no LLM calls, whole repo in seconds). Every rule cites
@@ -86,31 +89,40 @@ Every action is pinned to a full commit SHA, the workflow has `contents: read`, 
 scan at `--fail-on medium` (`.github/workflows/self-scan.yml`). The guard has also been run through its own
 methodology; the nine defects that found are in `docs/self-audit/REPORT.md`.
 
-## Evidence: Tripwire run across the 50 audited repos
-Filled by `scripts/evidence.py`. A confirmed finding is *in scope* of a rule when the rule names it; it is
-*caught* when the rule fires in that repo on a file in the finding's trace. Recall = caught / in scope.
+## Evidence: Tripwire matched against the 65-finding register
+`docs/evidence/register-match.json` matches the 65 confirmed findings in `docs/FINDINGS-REGISTER.md` against
+the rules. A finding is flagged when a rule fires in its repository on a file named in the finding. **32 of
+the 65** confirmed findings are flagged: 22 of the 40 executed findings and 10 of the 24 swept findings. A
+finding can match more than one rule. Per-rule pages are in `docs/evidence/`.
 
 <!-- EVIDENCE:START -->
-| Rule | What it stops | Hits (repos) | Confirmed findings in scope | Caught | Recall |
-|---|---|---|---|---|---|
-| TW-CI1 | Third-party GitHub Action not pinned to a full commit SHA | 47 (9) | SA-24, SA-41 | SA-24, SA-41 | 100% |
-| TW-CI2 | Workflow injection or over-broad token scope | 2 (2) | SA-24 | - | 0% |
-| TW-CI3 | CI guard can be replaced by a same-named module in the scanned repo | 1 (1) | SA-41 | SA-41 | 100% |
-| TW-DEP1 | Unpinned dependencies in a network-facing app or CI install | 12 (10) | SA-03 | - | 0% |
-| TW-FS1 | Tree walk follows symlinks / upload filename path traversal | 22 (12) | SA-37 | SA-37 | 100% |
-| TW-GATE1 | Fail-open gate: failure is only logged, or unknown input defaults to PASS | 27 (14) | SA-04, SA-05, SA-08, SA-14, SA-23 | SA-04, SA-05, SA-08, SA-14, SA-23 | 100% |
-| TW-KEY1 | Server secret reaches the browser | 4 (4) | SA-29 | SA-29 | 100% |
-| TW-LLM1 | Untrusted content reaches an LLM prompt without a fence | 97 (21) | SA-20, SA-30, SA-38, SA-39 | SA-20, SA-30, SA-38, SA-39 | 100% |
-| TW-LLM2 | LLM verdict accepted without validation or quote check | 24 (12) | SA-14, SA-20, SA-31 | SA-14, SA-20, SA-31 | 100% |
-| TW-NET1 | Server listens on all interfaces with no authentication | 6 (5) | SA-01, SA-02, SA-11, SA-12, SA-13 | SA-01, SA-02, SA-11, SA-13 | 80% |
-| TW-NET2 | CORS allows any origin | 4 (4) | SA-07, SA-12, SA-34 | SA-07, SA-12, SA-34 | 100% |
-| TW-NET4 | Unauthenticated route deletes data or spends the LLM key | 14 (9) | SA-01, SA-02, SA-11, SA-12, SA-15 | SA-01, SA-02, SA-11, SA-12, SA-15 | 100% |
-| TW-NET5 | Server fetches a caller-controlled URL or path | 6 (3) | SA-01, SA-02, SA-11, SA-13, SA-22 | SA-01, SA-02, SA-11, SA-13, SA-22 | 100% |
-| TW-OUT1 | Data written into HTML without escaping | 31 (19) | SA-16, SA-25, SA-32, SA-33, SA-35 | SA-25, SA-33, SA-35 | 60% |
-| TW-OUT2 | CSV/Excel export without formula neutralisation | 11 (7) | SA-16 | - | 0% |
-| TW-SEC1 | Credential committed to the repository (tree or git history) | 3 (2) | SA-03 | SA-03 | 100% |
+Source: `docs/evidence/register-match.json` — 65 confirmed findings; 32 flagged (22 executed, 10 swept).
 
-Scanned 50 repos in 130.8s. Static rules catch **27/29** of the confirmed findings they target; those are 29 of all 44 confirmed findings. The rest (business logic, spec-to-code gaps, LLM output trust) are what the skill's method and `tripwire.fence` are for.
+| Rule | Flagged | Executed | Swept | Flagged findings |
+|---|---|---|---|---|
+| TW-AGT1 | 0 | 0 | 0 | - |
+| TW-AGT2 | 0 | 0 | 0 | - |
+| TW-AGT3 | 0 | 0 | 0 | - |
+| TW-CI1 | 0 | 0 | 0 | - |
+| TW-CI2 | 0 | 0 | 0 | - |
+| TW-CI3 | 0 | 0 | 0 | - |
+| TW-COV1 | 0 | 0 | 0 | - |
+| TW-DEP1 | 0 | 0 | 0 | - |
+| TW-FS1 | 10 | 6 | 4 | G-P02, SA-01, SA-02, G-P04, G-P07, G-P17, G10-52, G3-03, G3-05, G3-10 |
+| TW-GATE1 | 2 | 2 | 0 | SA-04, SA-07 |
+| TW-KEY1 | 11 | 8 | 3 | G-P01, G-P07, G-P17, SA-03, G-P28, SA-10, SA-11, SA-12, G10-52, G3-03, G3-04 |
+| TW-LLM1 | 11 | 7 | 4 | G-P02, G-P10, SA-01, SA-02, G-P06, G-P16, G-P27, G10-62, G3-01, G3-05, G3-07 |
+| TW-LLM2 | 2 | 1 | 1 | G-P16, G10-62 |
+| TW-NET1 | 7 | 5 | 2 | G-P02, G-P10, SA-01, SA-02, G-P30, G3-05, G3-07 |
+| TW-NET2 | 7 | 5 | 2 | G-P06, G-P08, G-P27, G-P30, G-P31, G3-01, G3-06 |
+| TW-NET4 | 25 | 17 | 8 | G-P02, G-P10, SA-01, SA-02, G-P01, G-P06, G-P07, G-P17, SA-03, G-P05, G-P08, G-P27, G-P28, G-P30, SA-10, SA-11, SA-12, G10-52, G3-01, G3-03, G3-04, G3-05, G3-06, G3-07, G3-09 |
+| TW-NET5 | 6 | 4 | 2 | G-P02, G-P10, SA-01, SA-02, G3-05, G3-07 |
+| TW-OUT1 | 1 | 1 | 0 | SA-03 |
+| TW-OUT2 | 0 | 0 | 0 | - |
+| TW-SEC1 | 0 | 0 | 0 | - |
+
+The other findings need a person or an agent: business logic, spec-to-code gaps and LLM output trust are what
+the skill's method and `tripwire.fence` are for.
 <!-- EVIDENCE:END -->
 
 ## New in 0.3.0
@@ -129,7 +141,9 @@ See `docs/REVIEW-V3.md` and `docs/DECISIONS-V3.md`.
 - **Fence:** strips all invisible characters; `cropped_negations()` catches quotes that drop a "no".
 - **Optional live red team:** promptfoo and garak, see `redteam/live/README.md`.
 
-The recall table above was measured with 0.1.0 and has not been re-run. See `docs/REVIEW-V2.md` and `docs/DECISIONS-V2.md`.
+The register match above was not re-run on the repositories for 0.3.0. The older 0.1.0 per-rule sweep on 50
+repositories (44 confirmed findings) is kept in `docs/evidence/SUMMARY.json`; `docs/evidence/README.md` explains
+why it is a separate, historical corpus. See `docs/REVIEW-V2.md` and `docs/DECISIONS-V2.md`.
 
 ## Layout
 `tripwire/` engine, rules and CLI · `tripwire/fence.py` runtime injection guard · `tests/` fixtures per rule ·

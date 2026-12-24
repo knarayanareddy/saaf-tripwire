@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SAAF Tripwire</title>
-<meta name="description" content="One guard, three faces: a deterministic security check built from a probe-backed audit of all 50 SAAF repos.">
+<meta name="description" content="One guard, three faces: a deterministic security check built from a probe-backed audit of the SAAF organisation.">
 <style>
 :root{
   --bg:#f6f4ef; --surface:#ffffff; --surface-2:#efece4; --ink:#16181d; --ink-2:#4a4f5a; --ink-3:#7a808c;
@@ -110,7 +110,7 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
 </header>
 
 <div class="hero">
-  <div class="kicker">One guard &middot; built from 50 real repos</div>
+  <div class="kicker">One guard &middot; built from 45 real repos</div>
   <h1>The bad actor trips the wire <em>before</em> the code ships.</h1>
   <p class="lede">We attacked every SAAF agent repository, proved each weakness with a before-and-after test, and turned what kept repeating into one guard any SAAF repo can switch on in three lines.</p>
 </div>
@@ -119,13 +119,13 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
   <div class="kicker">The problem</div>
   <h2>What we found across the SAAF organisation</h2>
   <div class="stats">
-    <div class="stat"><b>50</b><span>repositories audited, end to end (48 with code, 2 empty)</span></div>
-    <div class="stat"><b class="hot">44</b><span>weaknesses confirmed, each with a test that fails before the fix and passes after</span></div>
-    <div class="stat"><b>6</b><span>rated high: payments released, server files read, live-looking keys in git history</span></div>
+    <div class="stat"><b>45</b><span>repositories pinned by commit SHA</span></div>
+    <div class="stat"><b class="hot">65</b><span>weaknesses confirmed: 5 critical, 32 high, 28 medium</span></div>
+    <div class="stat"><b>5</b><span>rated critical, 32 high: payments released, server files read, live-looking keys in git history</span></div>
   </div>
-  <p class="fine">Also: 40 suspected issues rejected by an independent checker, 34 still waiting for a checker and not counted. Every one of the 44 fixes was shown to work in a staging copy. Nothing was pushed to SAAF repos.</p>
+  <p class="fine">Also: 84 suspected issues rejected by an independent checker. 40 findings were proven by a live test, 24 by a rule sweep and 1 applies to the whole organisation. 38 fixes were shown to work in a staging copy and 2 were already-patched baselines. Nothing was pushed to SAAF repos.</p>
   <div class="story">
-    <span class="tag">The bad actor &middot; Agent-Auditor (SA-07)</span>
+    <span class="tag">The bad actor &middot; Agent-Auditor (G-P06)</span>
     <p>An auditor runs Agent-Auditor on their laptop and opens an ordinary-looking web page. That page quietly tells the tool to create a branch and commit the attacker&rsquo;s text to any GitHub repo the auditor can write to, under the auditor&rsquo;s name. Two lines made it possible: the server accepts calls from <em>any</em> website, and it asks for no login.</p>
   </div>
 </section>
@@ -143,7 +143,7 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
       <path class="ln" d="M212 160H318" marker-end="url(#a1)"/>
       <rect class="core" x="322" y="84" width="260" height="152" rx="18"/>
       <text class="t core-t" x="452" y="128" text-anchor="middle" style="font-size:19px">Tripwire engine</text>
-      <text class="s core-t" x="452" y="156" text-anchor="middle">11 rules from the audit</text>
+      <text class="s core-t" x="452" y="156" text-anchor="middle">20 rules from the audit</text>
       <text class="s core-t" x="452" y="178" text-anchor="middle">offline &middot; no AI &middot; same result</text>
       <text class="s core-t" x="452" y="200" text-anchor="middle">every run</text>
       <path class="ln" d="M584 160C640 160 640 60 700 60" marker-end="url(#a1)"/>
@@ -167,7 +167,7 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
       <path class="ln" d="M180 82V128" marker-end="url(#a2)"/>
       <rect class="core" x="40" y="132" width="280" height="120" rx="18"/>
       <text class="t core-t" x="180" y="170" text-anchor="middle" style="font-size:19px">Tripwire engine</text>
-      <text class="s core-t" x="180" y="196" text-anchor="middle">11 rules from the audit</text>
+      <text class="s core-t" x="180" y="196" text-anchor="middle">20 rules from the audit</text>
       <text class="s core-t" x="180" y="218" text-anchor="middle">offline &middot; no AI &middot; repeatable</text>
       <path class="ln" d="M180 254V292" marker-end="url(#a2)"/>
       <rect class="box" x="20" y="296" width="320" height="70" rx="12"/>
@@ -197,16 +197,25 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
       <thead><tr><th>Rule</th><th>What it stops, and why it matters</th><th>Seen in</th></tr></thead>
       <tbody>
 <tr><td class="rid"><span class="mono">TW-SEC1</span><span class="sev sev-critical">critical</span></td><td><strong>Credential committed to the repository (tree or git history)</strong><div class="why">Anyone who can read or clone the repo can use a committed key; deleting the file does not remove it from history.</div></td><td class="seen"><span class="chip">Team-HighTable</span><span class="chip">ExecGRC</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-AGT1</span><span class="sev sev-high">high</span></td><td><strong>MCP server config runs unpinned, piped or cleartext-remote code</strong><div class="why">Opening the repo in an agent starts these servers; an unpinned package or http URL lets a third party change what runs and what the model is told.</div></td><td class="seen"><span class="chip">threat class from Tencent/AI-Infra-Guard (MCP scan)</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-AGT2</span><span class="sev sev-high">high</span></td><td><strong>Committed agent settings auto-execute code or grant blanket tool permission</strong><div class="why">A pull request that adds a hook or a Bash(*) allow-rule runs commands on every contributor who opens the repo with an agent.</div></td><td class="seen"><span class="chip">threat class from Tencent/AI-Infra-Guard (skill scan)</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-AGT3</span><span class="sev sev-high">high</span></td><td><strong>Hidden Unicode that a model or compiler reads but a reviewer cannot see</strong><div class="why">Tag characters smuggle whole instructions into an innocent-looking file; bidi overrides reorder what code appears to do (Trojan Source).</div></td><td class="seen"><span class="chip">saaf-tripwire v0.1.0 fence (review V2-04)</span><span class="chip">garak latent-injection probe family</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-CI2</span><span class="sev sev-high">high</span></td><td><strong>Workflow injection or over-broad token scope</strong><div class="why">A PR title, issue body or branch name expanded into run: becomes shell code running with the repo token.</div></td><td class="seen"><span class="chip">Compliance-Report-Generator</span><span class="chip">demo-repository</span><span class="chip">judging-found-controls</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-COV1</span><span class="sev sev-high">high</span></td><td><strong>File the guard could not inspect (too large or unparsable)</strong><div class="why">Padding a file past the size cap, or adding one syntax error, silently removed it from every rule.</div></td><td class="seen"><span class="chip">saaf-tripwire v0.1.0 (review V2-02, V2-03)</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-GATE1</span><span class="sev sev-high">high</span></td><td><strong>Fail-open gate: failure is only logged, or unknown input defaults to PASS</strong><div class="why">A crafted record (unknown PO, schema violation, NaN amount, AC-1 hidden behind AC-10, low-confidence hallucination) slips through a gate that logs instead of blocking, and is approved or paid.</div></td><td class="seen"><span class="chip">threewaysecurity</span><span class="chip">CUEC_Crosscheck</span><span class="chip">three-way-match-audit</span><span class="chip">Audit-criteria</span><span class="chip">SAAF-Project</span><span class="chip">hallucination-detection-agent</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-KEY1</span><span class="sev sev-high">high</span></td><td><strong>Server secret reaches the browser</strong><div class="why">Anyone who can open the page (or any site via DNS rebinding) reads the operator&#x27;s API key from the HTML form, template or JSON and spends or abuses it.</div></td><td class="seen"><span class="chip">Finding-analysis</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-LLM1</span><span class="sev sev-high">high</span></td><td><strong>Untrusted content reaches an LLM prompt without a fence</strong><div class="why">Auditee documents, files, tickets or scanned code can close a static delimiter (<code></code><code>, &lt;document&gt;, &lt;/untrusted_input x&gt;) or forge an auditor block and steer the verdict (prompt injection).</code></div></td><td class="seen"><span class="chip">llm_owasp</span><span class="chip">CUEC_Crosscheck</span><span class="chip">Track-2-Evidence-Collection-Extraction</span><span class="chip">OWASP-AI-Testing-Agent</span><span class="chip">joiners-movers-leavers-agent</span><span class="chip">Vendor_Guard</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-LLM2</span><span class="sev sev-high">high</span></td><td><strong>LLM verdict accepted without validation or quote check</strong><div class="why">A hallucinated or injected &#x27;found: yes&#x27; / SUPPORTED / priority 4 / is_ai_system=false from the model becomes the audit verdict, because nothing checks the value against an allowlist or the source text.</div></td><td class="seen"><span class="chip">judging-found-controls</span><span class="chip">hallucination-detection-agent</span><span class="chip">Compliance-Report-Generator</span><span class="chip">Vendor_Guard</span><span class="chip">SAAF-Project</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-NET5</span><span class="sev sev-high">high</span></td><td><strong>Server fetches a caller-controlled URL or path</strong><div class="why">A caller points the server at file://, an internal host or another API path and the server fetches it with its own network position and tokens.</div></td><td class="seen"><span class="chip">OWASP-top-10-LLM-assessment</span><span class="chip">SAAF-Project</span><span class="chip">saaf-portal</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-DEP1</span><span class="sev sev-medium">medium</span></td><td><strong>Unpinned dependencies in a network-facing app or CI install</strong><div class="why">Unpinned installs pull whatever version is newest at build time, so a hijacked or broken release ships straight into a running server.</div></td><td class="seen"><span class="chip">Team-HighTable</span><span class="chip">Finding-analysis</span><span class="chip">PBC-Assistant-Isabelle---IA-AI-Hackathon</span><span class="chip">FieldworkOrchestration</span><span class="chip">saaf-living-map</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-FS1</span><span class="sev sev-medium">medium</span></td><td><strong>Tree walk follows symlinks / upload filename path traversal</strong><div class="why">A scanned repo or upload with a symlink to ~/.ssh or ../../ makes the tool read operator files and ship them to the LLM or the caller.</div></td><td class="seen"><span class="chip">llm_owasp</span><span class="chip">agent-rogue-risk-assessor</span><span class="chip">agent-drift-rater</span><span class="chip">OWASP-top-10-LLM-assessment</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-NET1</span><span class="sev sev-medium">medium</span></td><td><strong>Server listens on all interfaces with no authentication</strong><div class="why">Anyone on the same network (cafe Wi-Fi, office LAN, cloud VPC) can call every route, spend the API key and read or change data.</div></td><td class="seen"><span class="chip">OWASP-top-10-LLM-assessment</span><span class="chip">SAAF-Project</span><span class="chip">PBC-Assistant-Isabelle---IA-AI-Hackathon</span><span class="chip">Track-4-Audit-Report-Generator</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-NET2</span><span class="sev sev-medium">medium</span></td><td><strong>CORS allows any origin</strong><div class="why">Any web page the operator visits can call the API from their browser (even on localhost) and read the answers.</div></td><td class="seen"><span class="chip">Agent-Auditor</span><span class="chip">PBC-Assistant-Isabelle---IA-AI-Hackathon</span><span class="chip">Team-HighTable</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-NET4</span><span class="sev sev-medium">medium</span></td><td><strong>Unauthenticated route deletes data or spends the LLM key</strong><div class="why">One anonymous request wipes evidence, resets the database or burns the operator&#x27;s paid API quota.</div></td><td class="seen"><span class="chip">SAAF-circuit-breaker</span><span class="chip">OWASP-top-10-LLM-assessment</span><span class="chip">PBC-Assistant-Isabelle---IA-AI-Hackathon</span><span class="chip">Track-4-Audit-Report-Generator</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-OUT1</span><span class="sev sev-medium">medium</span></td><td><strong>Data written into HTML without escaping</strong><div class="why">A PR title, file name, model answer or uploaded document that contains &lt;script&gt; runs in the reader&#x27;s browser and can steal tokens kept there.</div></td><td class="seen"><span class="chip">Audit-criteria</span><span class="chip">Track-1---Planning-en-Orientatie</span><span class="chip">Track-2---IAM-final</span><span class="chip">SAAF-Project</span><span class="chip">Finding-analysis</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-CI1</span><span class="sev sev-low">low</span></td><td><strong>Third-party GitHub Action not pinned to a full commit SHA</strong><div class="why">A mutable tag (@v2, @main) lets whoever controls the upstream repo swap the code that runs with your token (tj-actions, 2025).</div></td><td class="seen"><span class="chip">Compliance-Report-Generator</span><span class="chip">agent-rogue-risk-assessor</span><span class="chip">demo-repository</span><span class="chip">saaf-guard</span></td></tr>
 <tr><td class="rid"><span class="mono">TW-CI3</span><span class="sev sev-low">low</span></td><td><strong>CI guard can be replaced by a same-named module in the scanned repo</strong><div class="why"><code>python -m pkg</code> puts cwd first on sys.path; an auditee adds pkg/ to its repo and the gate always passes.</div></td><td class="seen"><span class="chip">saaf-guard</span></td></tr>
+<tr><td class="rid"><span class="mono">TW-OUT2</span><span class="sev sev-low">low</span></td><td><strong>CSV/Excel export without formula neutralisation</strong><div class="why">A ticket, vendor or user field starting with = runs as a formula when the auditor opens the export in Excel (data exfiltration via HYPERLINK/WEBSERVICE).</div></td><td class="seen"><span class="chip">CUEC_Crosscheck</span><span class="chip">Track-2---IAM-final</span><span class="chip">joiners-movers-leavers-agent</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -234,9 +243,9 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
   <div class="kicker">Proof</div>
   <h2>Run it on the real repos</h2>
   <div class="proof">
-    <div class="stat"><b class="hot">14/17</b><span>of the confirmed findings the rules target were caught on the real repos (50 repos scanned in 75.3 s)</span></div>
-    <div class="stat"><b>11</b><span>rules, each traced to SAAF repos where the weakness was seen</span></div>
-    <div class="stat"><b>57</b><span>test cases: bad examples that must trip, safe look-alikes that must not</span></div>
+    <div class="stat"><b class="hot">32/65</b><span>of the 65 confirmed weaknesses in the register were flagged on the real repos (22 of the 40 live-tested)</span></div>
+    <div class="stat"><b>20</b><span>rules, each traced to SAAF repos where the weakness was seen</span></div>
+    <div class="stat"><b>169</b><span>test cases: bad examples that must trip, safe look-alikes that must not</span></div>
   </div>
   <p class="sub" style="margin-top:22px">Live demo, one command:</p>
 <pre><span class="c"># from the saaf-tripwire folder</span>
@@ -263,7 +272,7 @@ python3 demo/run_demo.py</pre>
   </div>
 </section>
 
-<footer>SAAF Tripwire &middot; built from the SAAF-Project red-team audit (50 repos, 44 confirmed findings, 114 before/after probes). Audited repos were never modified.</footer>
+<footer>SAAF Tripwire &middot; built from the SAAF-Project red-team audit (45 repos, 65 confirmed findings). Audited repos were never modified.</footer>
 </div>
 <script>
 (function(){

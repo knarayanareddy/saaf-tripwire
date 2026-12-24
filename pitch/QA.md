@@ -27,17 +27,17 @@ Detail: `tripwire scan . --write-baseline tripwire-baseline.json` once, then pas
 **5. What does it NOT catch?**
 
 Anything that needs judgement about what the business rule should be, and anything that only shows in a running system.
-Detail: it checks that a gate fails closed, not whether the gate's rule is right. It does not judge whether an AI verdict is correct (the skill only checks that quoted evidence is real). It does not test live servers. Dependency advisories are an optional online step. And the 34 audit candidates still waiting for a checker are not in its rule set. The confirmed weaknesses it misses are listed in `docs/evidence/SUMMARY.json`.
+Detail: it checks that a gate fails closed, not whether the gate's rule is right. It does not judge whether an AI verdict is correct (the skill only checks that quoted evidence is real). It does not test live servers. Dependency advisories are an optional online step. Tripwire flags 32 of the 65 confirmed weaknesses in the register; the other 33 are listed in `docs/FINDINGS-REGISTER.md` and `docs/evidence/register-match.json`.
 
 **6. How do we know it actually works?**
 
 We ran it on the real SAAF repos and checked each hit against the audit's confirmed findings.
-Detail: it catches {{RECALL}} of the confirmed weaknesses its rules aim at, with {{RULES}} rules and {{TESTS}} tests. Run `python3 demo/run_demo.py` to see it live.
+Detail: it flags the same file for 32 of the 65 confirmed weaknesses in the register, with 20 rules and 377 tests. Run `python3 demo/run_demo.py` to see it live.
 
 **7. Could an attacker switch the guard off?**
 
 We closed the ways we found. The guard is pinned to a fixed release, so nobody can swap its code, and the scanned repo cannot plant a fake copy of it.
-Detail: the audit found exactly that trick in saaf-guard (SA-41): a repo added a folder with the guard's name and the check always passed. Tripwire runs with Python's `-P` flag and from its own install, and has a rule (TW-CI3) that flags the pattern in other repos. If the scan itself errors, the check fails instead of passing quietly.
+Detail: the audit found exactly that trick in saaf-guard: a repo added a folder with the guard's name and the check always passed. Tripwire runs with Python's `-P` flag and from its own install, and has a rule (TW-CI3) that flags the pattern in other repos. If the scan itself errors, the check fails instead of passing quietly.
 
 **8. Will it leak the secrets it finds?**
 

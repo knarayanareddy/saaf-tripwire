@@ -1,13 +1,15 @@
 """v0.3.0 regressions. Every positive case here was NOT detected (or wrongly handled) by v0.2.0."""
 import json
 import random
+import re
 import string
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from tripwire import cli, criteria, report
+from tripwire import cli, criteria, engine, report
 from tripwire.fence import check_quotes, cropped_negations, fence
 from tripwire.model import Finding
 
@@ -168,3 +170,18 @@ def test_a_nul_byte_does_not_hide_a_key_in_history(tmp_path):
     git("rm", "-q", "a.js")
     git("commit", "-qm", "remove")
     assert cli.scan(tmp_path, history=True, only={"TW-SEC1"})[0]
+
+
+def test_every_rule_has_an_evidence_page():
+    root = Path(__file__).resolve().parents[1]
+    for mod in engine.load_rules():
+        page = root / "docs/evidence" / f"{mod.RULE['id']}.md"
+        assert page.is_file() and page.read_text().strip(), page.name
+
+
+def test_shipped_docs_have_no_template_placeholders():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("README.md", "HOW-IT-WORKS.md", "docs/METHOD.md", "docs/CRITERIA.md",
+                 "pitch/PITCH.md", "pitch/QA.md", "pitch/pitch.html"):
+        text = (root / name).read_text()
+        assert not re.search(r"\{\{[A-Z_]+\}\}", text), name
