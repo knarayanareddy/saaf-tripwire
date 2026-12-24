@@ -93,6 +93,42 @@ def test_invalid_manifests_fail_closed(tmp_path, payload):
         criteria.run(root, history=False)
 
 
+def test_test_check_accepts_a_configured_interpreter(tmp_path):
+    root = _repo(tmp_path)
+    _manifest(root, [{"id": "unit", "kind": "test", "value": "tests/does_not_exist.py"}])
+    fake = tmp_path / "fake-python"
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+    v, code = criteria.run(root, history=False, allow_exec=True, python=str(fake))
+    assert code == 0 and v["criteria"][0]["status"] == "pass"
+
+
+def test_invalid_manifest_writes_error_verdict(tmp_path, capsys):
+    root = _repo(tmp_path)
+    (root / ".tripwire").mkdir()
+    (root / ".tripwire/criteria.yml").write_text("criteria: []\n")
+    out = tmp_path / "verdict.json"
+    code = cli.main(["criteria", str(root), "--file", ".tripwire/criteria.yml",
+                     "--format", "json", "--output", str(out), "--no-history"])
+    assert code == 2
+    v = json.loads(out.read_text())
+    assert v["verdict"] == "error" and v["criteria"] == []
+    assert v["summary"] == {"total": 0, "pass": 0, "fail": 0, "error": 1}
+    assert "non-empty list" in v["error"]
+    assert "criteria: `criteria:` must be a non-empty list" in capsys.readouterr().err
+
+
+def test_command_detail_is_secret_masked(tmp_path):
+    root = _repo(tmp_path)
+    secret = "gsk_" + "Ab3" * 12
+    _manifest(root, [{"id": "leak", "kind": "command",
+                      "value": f'"{sys.executable}" -c "print({secret!r}); raise SystemExit(3)"'}])
+    v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 1
+    detail = v["criteria"][0]["detail"]
+    assert secret not in detail and "gsk_********" in detail
+
+
 def test_manifest_cannot_escape_the_root(tmp_path):
     root = _repo(tmp_path / "repo")
     (tmp_path / "outside.yml").write_text("criteria:\n  - {id: a, check: {rule: TW-NET1}}\n")

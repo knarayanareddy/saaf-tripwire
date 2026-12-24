@@ -29,6 +29,10 @@ the audit findings it would have caught (`tripwire rules`).
 ## Adopt in 3 lines
 Add `.github/workflows/tripwire.yml` to your repo (full file in `examples/caller.yml`):
 ```yaml
+permissions:
+  contents: read
+  security-events: write
+  actions: read
 jobs:
   tripwire:
     uses: SAAF-Project/saaf-tripwire/.github/workflows/tripwire.yml@<release-sha>
@@ -70,7 +74,7 @@ python -P -m tripwire criteria . --file .tripwire/criteria.yml --allow-exec
 ```
 `rule` checks read the tree and honour `.tripwireignore`/`--baseline`. `test`/`command` checks execute code
 and are **refused** unless `--allow-exec` is passed; the action mirrors this with `criteria-exec` (default
-`false`). The verdict is text or `--format json --output verdict.json`: exit 0 pass, 1 fail, 2 guard error.
+`false`) and runs `test` checks with `criteria-python` (see [docs/CRITERIA.md](docs/CRITERIA.md)). The verdict is text or `--format json --output verdict.json`: exit 0 pass, 1 fail, 2 guard error.
 The action exposes it as the `verdict` output and the reusable workflow publishes it as the
 `saaf-tripwire-verdict` artifact (kept even when the verdict fails). `.github/workflows/self-scan.yml` signs
 that artifact with `attest-build-provenance`; requiring the check on `main` is a repository setting an admin
@@ -108,6 +112,15 @@ Filled by `scripts/evidence.py`. A confirmed finding is *in scope* of a rule whe
 
 Scanned 50 repos in 130.8s. Static rules catch **27/29** of the confirmed findings they target; those are 29 of all 44 confirmed findings. The rest (business logic, spec-to-code gaps, LLM output trust) are what the skill's method and `tripwire.fence` are for.
 <!-- EVIDENCE:END -->
+
+## New in 0.2.0
+- **Coding-agent files:** TW-AGT1 (MCP servers), TW-AGT2 (hooks and blanket permissions), TW-AGT3 (invisible text).
+- **No silent skips:** TW-COV1 reports files that were too large or would not parse.
+- **Stricter CI:** pull requests need the base commit (`fetch-depth: 0`), and the criteria manifest is read from it.
+- **Fence:** strips all invisible characters; `cropped_negations()` catches quotes that drop a "no".
+- **Optional live red team:** promptfoo and garak, see `redteam/live/README.md`.
+
+The recall table above was measured with 0.1.0 and has not been re-run. See `docs/REVIEW-V2.md` and `docs/DECISIONS-V2.md`.
 
 ## Layout
 `tripwire/` engine, rules and CLI · `tripwire/fence.py` runtime injection guard · `tests/` fixtures per rule ·

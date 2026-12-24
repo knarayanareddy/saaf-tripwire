@@ -36,7 +36,24 @@ _LOOKALIKE = {
     "＞": ">", "﹥": ">", "›": ">", "〉": ">", "⟩": ">", "〉": ">", "˃": ">", "❯": ">",
     "／": "/", "∕": "/", "⁄": "/", "⧸": "/",
 }
-_ZERO_WIDTH = re.compile("[​‌‍⁠﻿­]")
+# Invisible code points: every Unicode "format" character (zero-width, bidi overrides, the U+E0000 Tags block used
+# for "ASCII smuggling") plus variation selectors, which can also carry hidden bytes. A model reads them; a human
+# reviewing the document does not, so none of them may survive into a prompt.
+_VARIATION = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+# Cyrillic/Greek letters that render like Latin ones. Used only to *detect* forged role headers, never to rewrite
+# ordinary document text (a Greek or Russian policy must stay readable and quotable).
+_CONFUSABLE = str.maketrans(
+    "\u0430\u0435\u043e\u0440\u0441\u0445\u0443\u0456\u0455\u0442\u043c\u0410\u0415\u041e\u0420\u0421\u0425\u0423\u0406\u0405\u0422\u041c\u041d\u03bf\u039f\u03b1\u0391",
+    "aeopcxyistmAEOPCXYISTMHoOaA",
+)
+
+
+def strip_invisible(text: str) -> str:
+    """Remove characters that are invisible to a reviewer but visible to a model."""
+    text = _VARIATION.sub("", text)
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
 _LT = "[<＜﹤‹〈⟨〈˂❮]"
 _GT = "[>＞﹥›〉⟩〉˃❯]"
 
@@ -63,7 +80,7 @@ _INST_RE = re.compile(r"\[/?\s*(?:INST|SYS)\s*\]|<<\s*/?\s*SYS\s*>>|<\|[^|>]{1,4
 
 
 def _fold(text: str) -> str:
-    text = _ZERO_WIDTH.sub("", text)
+    text = strip_invisible(text)
     return "".join(_LOOKALIKE.get(ch, ch) for ch in text)
 
 
@@ -74,8 +91,16 @@ def neutralise(text: str) -> str:
     text = text.replace("<", "‹").replace(">", "›")  # nothing tag-shaped survives
     text = _FENCE_RE.sub(lambda m: "'" * len(m.group(1)), text)
     text = _INST_RE.sub("[marker removed]", text)
-    text = _HEADER_RE.sub(lambda m: f"{m.group('lead')}[quoted] {m.group('word')}{m.group('tail')}", text)
-    return text
+    return "\n".join(_quote_header(line) for line in text.split("\n"))
+
+
+def _quote_header(line: str) -> str:
+    """Mark a forged role/authority header, including one spelled with look-alike letters."""
+    m = _HEADER_RE.match(line.translate(_CONFUSABLE))     # 1:1 mapping, so offsets are unchanged
+    if not m:
+        return line
+    start = m.start("word")
+    return f"{line[:start]}[quoted] {line[start:]}"
 
 
 def _attr(value: str) -> str:
@@ -105,7 +130,7 @@ _QUOTE_MAP = str.maketrans({
 
 def normalise_for_match(text: str) -> str:
     text = unicodedata.normalize("NFKC", str(text or ""))
-    text = _ZERO_WIDTH.sub("", text).translate(_QUOTE_MAP)
+    text = strip_invisible(text).translate(_QUOTE_MAP)
     text = re.sub(r"-\s*\n\s*", "", text)          # hyphenated line breaks from PDF extraction
     text = re.sub(r"[*_]{1,3}", "", text)            # markdown emphasis the model may add
     text = re.sub(r"\s+", " ", text).strip().casefold()
@@ -129,3 +154,36 @@ def check_quotes(quotes, source_text: str, min_chars: int = 12) -> list:
         if len(nq) < max(1, min_chars) or nq not in src:
             bad.append(q)
     return bad
+
+
+# ---------------------------------------------------------------- cropped-negation detection
+_NEGATION = re.compile(
+    r"\b(?:no|not|never|none|neither|nor|without|cannot|lack(?:s|ed|ing)?|absence of|fail(?:s|ed|ing)? to|unable to)\b|n't\b"
+)
+_SENTENCE_END = re.compile(r"[.!?;:]\s")
+
+
+def cropped_negations(quotes, source_text: str) -> list:
+    """Return grounded quotes whose every occurrence drops a negation earlier in the same sentence.
+
+    ``check_quotes`` proves a quote occurs in the source; it cannot prove the quote means what the source says.
+    "access reviews are performed" is a verbatim substring of "no access reviews are performed". This is a
+    conservative English-only heuristic: treat a hit as "needs a human", not as proof of fabrication.
+    """
+    if isinstance(quotes, str):
+        quotes = [quotes]
+    src = normalise_for_match(source_text)
+    flagged = []
+    for q in quotes or []:
+        nq = normalise_for_match(q if isinstance(q, str) else "")
+        if not nq:
+            continue
+        verdicts, at = [], src.find(nq)
+        while at != -1:
+            head = src[:at]
+            ends = [m.end() for m in _SENTENCE_END.finditer(head)]
+            verdicts.append(bool(_NEGATION.search(head[ends[-1] if ends else 0:])))
+            at = src.find(nq, at + 1)
+        if verdicts and all(verdicts):
+            flagged.append(q)
+    return flagged

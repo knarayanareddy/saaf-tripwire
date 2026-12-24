@@ -32,6 +32,10 @@ on:
         description: Allow test/command criteria checks to execute code from the repository.
         type: boolean
         default: false
+      criteria-python:
+        description: Python interpreter for test criteria checks (for example python or .venv/bin/python). Defaults to python on PATH.
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -80,6 +84,7 @@ jobs:
           baseline: ${{ inputs.baseline }}
           criteria: ${{ inputs.criteria }}
           criteria-exec: ${{ inputs.criteria-exec }}
+          criteria-python: ${{ inputs.criteria-python }}
           audit-dependencies: ${{ inputs.audit-dependencies }}
 
       - name: Upload the criteria verdict

@@ -40,6 +40,11 @@ def _safe(text: Any) -> str:
     return report._safe(str(text))[:300]
 
 
+def _masked(text: Any) -> str:
+    """Sanitise, mask key-shaped strings, then bound the length (for verdict details and errors)."""
+    return report.mask(report._safe(str(text)))[:300]
+
+
 def load_manifest(root: Path, name: str) -> tuple[dict, list[dict]]:
     root = root.resolve()
     p = (root / name).resolve()
@@ -91,9 +96,9 @@ def _run_rule(root: Path, rule_id: str, *, history: bool, baseline: str | None,
         findings, meta, _ = scan_repo(root, history=history, only={rule_id},
                                       baseline=baseline, config_from=config_from)
     except Exception as exc:                       # missing baseline, bad config, ...
-        return "error", _safe(f"{type(exc).__name__}: {exc}")
+        return "error", _masked(f"{type(exc).__name__}: {exc}")
     if meta.get("errors"):
-        return "error", _safe(meta["errors"][0].get("error", "rule failed"))
+        return "error", _masked(meta["errors"][0].get("error", "rule failed"))
     if findings:
         first = report.sort_findings(findings)[0]
         return "fail", f"{len(findings)} finding(s); first at {_safe(first.file)}:{first.line}"
@@ -105,40 +110,57 @@ def _run_rule(root: Path, rule_id: str, *, history: bool, baseline: str | None,
 def _run_process(argv: list[str], root: Path, timeout: int = 900):
     try:
         return subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=timeout), None
-    except FileNotFoundError:
-        return None, f"{argv[0]}: not found"
+    except OSError as exc:
+        return None, f"{argv[0]}: {exc.strerror or exc}"
     except subprocess.TimeoutExpired:
         return None, f"timed out after {timeout}s"
 
 
 def _last_line(proc: subprocess.CompletedProcess) -> str:
     lines = [ln.strip() for ln in ((proc.stdout or "") + (proc.stderr or "")).splitlines() if ln.strip()]
-    return _safe(lines[-1] if lines else f"exit {proc.returncode}")
+    return _masked(lines[-1] if lines else f"exit {proc.returncode}")
 
 
-def _exec_check(root: Path, check: dict, allow_exec: bool) -> tuple[str, str]:
+def _exec_check(root: Path, check: dict, allow_exec: bool, python_exe: str | None = None) -> tuple[str, str]:
     kind, value = next(iter(check.items()))
     if not allow_exec:
         return "error", ("execution disabled: pass --allow-exec (action: criteria-exec: true) "
                          "to run test/command checks")
-    argv = [sys.executable, "-m", "pytest", "-q", value] if kind == "test" else shlex.split(value)
+    if kind == "test":
+        argv = [python_exe or sys.executable, "-m", "pytest", "-q", value]
+    else:
+        argv = shlex.split(value)
     if not argv:
         return "error", "empty command"
     proc, err = _run_process(argv, root)
     if proc is None:
-        return "error", err
+        return "error", _masked(err)
     if proc.returncode == 0:
         return "pass", _last_line(proc)
     if kind == "test" and "No module named pytest" in ((proc.stdout or "") + (proc.stderr or "")):
-        return "error", "pytest is not installed in this interpreter"
+        return "error", f"pytest is not installed in {python_exe or sys.executable}"
     return "fail", _last_line(proc)
+
+
+def error_verdict(root: Path, message: str) -> dict:
+    """A well-formed verdict for a guard error (invalid manifest, bad invocation)."""
+    root = Path(root).resolve()
+    try:
+        commit = run_git(root, ["rev-parse", "HEAD"]).stdout.strip() or None
+    except Exception:
+        commit = None
+    return {"tool": "saaf-tripwire", "version": __version__, "agent": root.name, "commit": commit,
+            "criteria": [], "summary": {"total": 0, "pass": 0, "fail": 0, "error": 1},
+            "verdict": "error", "error": _masked(message)}
 
 
 def run(root: Path, *, file: str = ".tripwire/criteria.yml", history: bool = True,
         baseline: str | None = None, config_from: str | None = None,
-        allow_exec: bool = False) -> tuple[dict, int]:
+        allow_exec: bool = False, python: str | None = None) -> tuple[dict, int]:
     root = Path(root).resolve()
-    data, criteria = load_manifest(root, file)
+    # The manifest decides what "pass" means, so it is control-plane input exactly like .tripwireignore and the
+    # baseline: when a trusted directory is given (CI: the base commit) it is read from there, never from the PR.
+    data, criteria = load_manifest(Path(config_from) if config_from else root, file)
     try:
         commit = run_git(root, ["rev-parse", "HEAD"]).stdout.strip() or None
     except Exception:
@@ -151,7 +173,7 @@ def run(root: Path, *, file: str = ".tripwire/criteria.yml", history: bool = Tru
             status, detail = _run_rule(root, check["rule"], history=history,
                                        baseline=baseline, config_from=config_from)
         else:
-            status, detail = _exec_check(root, check, allow_exec)
+            status, detail = _exec_check(root, check, allow_exec, python)
         results.append({"id": c["id"], "title": c.get("title", ""), "check": check,
                         "status": status, "detail": detail})
     summary = {"total": len(results),
@@ -170,6 +192,8 @@ def to_text(v: dict) -> str:
     for r in v["criteria"]:
         kind, value = next(iter(r["check"].items()))
         lines.append(f"{r['status'].upper():5}  {_safe(r['id']):<28} {_safe(kind)} {_safe(value)}: {r['detail']}")
+    if v.get("error"):
+        lines.append(f"ERROR: {_safe(v['error'])}")
     s = v["summary"]
     lines += ["", f"VERDICT: {v['verdict'].upper()}  ({s['pass']} passed, {s['fail']} failed, "
                   f"{s['error']} error)  agent={_safe(v['agent'])}"]

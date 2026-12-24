@@ -33,8 +33,15 @@ PROVIDERS = [
     ("google", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}")),
     ("stripe", re.compile(r"\b[rs]k_live_[A-Za-z0-9]{24,}")),
     ("huggingface", re.compile(r"\bhf_[A-Za-z0-9]{30,}")),
+    ("groq", re.compile(r"\bgsk_[A-Za-z0-9]{40,}")),
+    ("xai", re.compile(r"\bxai-[A-Za-z0-9]{40,}")),
+    ("gitlab", re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}")),
+    ("npm", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")),
+    ("replicate", re.compile(r"\br8_[A-Za-z0-9]{37}\b")),
+    ("sendgrid", re.compile(r"\bSG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43}")),
+    ("pypi", re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}")),
 ]
-QUICK = re.compile(r"sk-|sk_live|rk_live|hf_|gh[pousr]_|github_pat_|AKIA|ASIA|xox|AIza")
+QUICK = re.compile(r"gsk_|xai-|glpat-|npm_|r8_|SG\.|pypi-AgEI|sk-|sk_live|rk_live|hf_|gh[pousr]_|github_pat_|AKIA|ASIA|xox|AIza")
 B64_LIT = re.compile(r"""["'`]([A-Za-z0-9+/]{40,2048}={0,2})["'`]""")  # keys are short; skip embedded media
 CONCAT = re.compile(r"""(["'])\s*(?:\+|\.|\.\.)?\s*\1""")  # "a" + "b", "a" "b", 'a' . 'b'
 URL_PW = re.compile(r"\b[a-z][a-z0-9+.-]*://[^/\s:@'\"]+:([^@\s/'\"]{6,})@[^\s'\"]+", re.I)
@@ -74,7 +81,7 @@ def mask(v: str) -> str:
 def _placeholder(v: str) -> bool:
     if PLACEHOLDER.search(v):
         return True
-    body = re.sub(r"^(sk-ant-(api\d\d-)?|sk-(proj-)?|gh[pousr]_|github_pat_|AKIA|ASIA|xox.-|AIza|[rs]k_live_|hf_)", "", v)
+    body = re.sub(r"^(sk-ant-(api\d\d-)?|sk-(proj-)?|gh[pousr]_|github_pat_|AKIA|ASIA|xox.-|AIza|[rs]k_live_|hf_|gsk_|xai-|glpat-|npm_|r8_|SG\.|pypi-AgEI)", "", v)
     return len(set(body)) < 10 or entropy(body) < 3.3
 
 

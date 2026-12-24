@@ -1,0 +1,9 @@
+# Control-plane files: changes here define what the guard checks and how it runs.
+# Review by a code owner is required once branch protection enables "Require review from Code Owners".
+/.tripwire/criteria.yml @knarayanareddy
+/.tripwireignore @knarayanareddy
+/.tripwire-baseline.json @knarayanareddy
+/.github/workflows/ @knarayanareddy
+/.github/CODEOWNERS @knarayanareddy
+/action.yml @knarayanareddy
+/scripts/ci-config.sh @knarayanareddy

@@ -9,16 +9,19 @@ from .util.safeio import is_safe_file
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build", ".next", "__pycache__"}
 
-def tracked_files(root: Path) -> list[Path]:
-    """Files the rules may read: tracked (or walked), regular, not symlinks, inside ``root``, bounded size."""
+def listed_paths(root: Path) -> list[Path]:
+    """Every path the scan is responsible for, *before* safety filtering (TW-COV1 reports what gets dropped)."""
     try:
         r = run_git(root, ["ls-files", "-z"], timeout=60)
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip()[:200] or "git ls-files failed")
-        candidates = [root / p for p in r.stdout.split("\0") if p]
+        return [root / p for p in r.stdout.split("\0") if p]
     except Exception:
-        candidates = [p for p in root.rglob("*") if not (set(p.relative_to(root).parts) & SKIP_DIRS)]
-    return [p for p in candidates if is_safe_file(p, root)]
+        return [p for p in root.rglob("*") if not (set(p.relative_to(root).parts) & SKIP_DIRS)]
+
+def tracked_files(root: Path) -> list[Path]:
+    """Files the rules may read: tracked (or walked), regular, not symlinks, inside ``root``, bounded size."""
+    return [p for p in listed_paths(root) if is_safe_file(p, root)]
 
 def load_rules():
     mods = []
