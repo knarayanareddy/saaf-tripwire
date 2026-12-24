@@ -107,10 +107,12 @@ def test_action_has_a_criteria_gate():
     d = _load(ROOT / "action.yml")
     assert d["inputs"]["criteria"]["default"] == ""
     assert d["inputs"]["criteria-exec"]["default"] == "false"
+    assert d["inputs"]["criteria-python"]["default"] == ""
     step = [s for s in d["runs"]["steps"] if s.get("id") == "criteria"][0]
     assert step["if"] == "inputs.criteria != ''"
-    assert "--allow-exec" in step["run"]
+    assert "--allow-exec" in step["run"] and "--python" in step["run"]
     assert step["env"]["TW_CRITERIA_EXEC"] == "${{ inputs.criteria-exec }}"
+    assert step["env"]["TW_CRITERIA_PYTHON"] == "${{ inputs.criteria-python }}"
     assert d["outputs"]["verdict"]["value"] == "${{ steps.criteria.outputs.verdict }}"
     # The gate, not the criteria step, decides: otherwise a failing verdict returns before it is published.
     assert step["run"].rstrip().endswith("exit 0")
@@ -127,9 +129,18 @@ def test_self_scan_runs_the_criteria_manifest():
     inputs = wf["on"]["workflow_call"]["inputs"]
     assert inputs["criteria"]["type"] == "string"
     assert inputs["criteria-exec"]["type"] == "boolean"
+    assert inputs["criteria-python"]["type"] == "string"
     call = [s for s in wf["jobs"]["tripwire"]["steps"] if s.get("name") == "Run SAAF Tripwire"][0]
     assert call["with"]["criteria"] == "${{ inputs.criteria }}"
     assert call["with"]["criteria-exec"] == "${{ inputs.criteria-exec }}"
+    assert call["with"]["criteria-python"] == "${{ inputs.criteria-python }}"
+
+
+def test_codeowners_covers_the_control_plane():
+    text = (ROOT / ".github/CODEOWNERS").read_text()
+    patterns = {ln.split()[0] for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
+    for needed in ("/.tripwire/criteria.yml", "/.github/workflows/", "/action.yml", "/scripts/ci-config.sh"):
+        assert needed in patterns
 
 
 def test_action_runs_guard_with_isolated_python():

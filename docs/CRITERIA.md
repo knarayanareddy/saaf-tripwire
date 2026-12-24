@@ -23,8 +23,8 @@ criteria:
 
 - `check.rule` — run one Tripwire rule. Read-only; honours `.tripwireignore` and `--baseline`, so the
   verdict matches the scan gate.
-- `check.test` — run one pytest node with the interpreter running the guard. Needs the repository's test
-  dependencies installed.
+- `check.test` — run one pytest node with `--python` (or the interpreter running the guard). Needs the
+  repository's test dependencies installed in that interpreter.
 - `check.command` — run a command in the repository root (`shlex`, no shell). Exit 0 is pass.
 
 The manifest is validated before anything runs: version 1, non-empty `criteria`, unique ids matching
@@ -46,6 +46,20 @@ from the scanned tree, so they are refused unless the caller opts in:
 The action defaults to `false` and never turns it on implicitly. Enable it only when running code from the
 scanned tree is already part of the job (for example, the repository's own test suite).
 
+For `test:` checks in the action, install the test dependencies first and pass `criteria-python` with the
+interpreter that has them. When it is empty, the action tries `python` on `PATH`, then its own interpreter.
+
+```yaml
+- uses: actions/setup-python@<sha>
+  with: { python-version: "3.12" }
+- run: python -m pip install -e ".[test]"
+- uses: SAAF-Project/saaf-tripwire@<sha>
+  with:
+    criteria: .tripwire/criteria.yml
+    criteria-exec: true
+    criteria-python: python
+```
+
 ## Verdict
 
 ```json
@@ -63,6 +77,10 @@ scanned tree is already part of the job (for example, the repository's own test 
 Exit codes match `scan`: **0** all pass, **1** any fail, **2** guard error (bad manifest, unknown rule, a
 check that could not run, execution refused). No timestamp is included, so the same commit and manifest
 produce the same file.
+
+A guard error still writes a verdict when `--output` is given: `verdict: "error"`, an empty `criteria`
+list, `summary.error: 1`, and an `error` message. Criterion details are secret-masked before they are
+written, just like scan output.
 
 ## Sign-off: what is built, and what only you can do
 
@@ -101,8 +119,10 @@ Two constraints worth knowing before you adopt it:
   the verdict was pass, or that the manifest was honest — a caller can set `criteria-exec: false` and
   still get a signed verdict full of `error` entries.
 
-**3. Require it (not applied — a repo setting).** Make the checks required on `main` and require a
-CODEOWNERS review on the manifest and workflow. Expected check names from this repository's setup:
+**3. Require it (branch protection is still a repo setting).** `.github/CODEOWNERS` assigns the manifest,
+workflows, action, ignore file, baseline and CI config script to the repository owner. A repository admin
+must still make the checks required on `main` and enable "Require review from Code Owners". Expected check
+names from this repository's setup:
 
 - `tests`
 - `self-scan / SAAF Tripwire`

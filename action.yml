@@ -31,6 +31,9 @@ inputs:
   criteria-exec:
     description: "Allow test/command criteria checks to execute code from the scanned tree. Off by default."
     default: "false"
+  criteria-python:
+    description: "Python interpreter for test: criteria checks (for example python or .venv/bin/python). Defaults to python on PATH, then the guard interpreter."
+    default: ""
 outputs:
   exit-code:
     description: 0 clean, 1 findings at or above fail-on, 2 guard error.
@@ -113,6 +116,7 @@ runs:
         TW_PATH: ${{ inputs.path }}
         TW_CRITERIA: ${{ inputs.criteria }}
         TW_CRITERIA_EXEC: ${{ inputs.criteria-exec }}
+        TW_CRITERIA_PYTHON: ${{ inputs.criteria-python }}
         TW_HISTORY: ${{ inputs.history }}
         TW_BASELINE: ${{ inputs.baseline }}
         PYTHONPATH: ${{ runner.temp }}/tripwire-lib
@@ -128,6 +132,10 @@ runs:
         if [ -n "${TW_BASELINE:-}" ] && [ -f "$config/baseline.json" ]; then args+=(--baseline baseline.json); fi
         if [ "$TW_HISTORY" != "true" ]; then args+=(--no-history); fi
         if [ "$TW_CRITERIA_EXEC" = "true" ]; then args+=(--allow-exec); fi
+        # test: checks need pytest and the repository's test dependencies. Use the caller's chosen
+        # interpreter, or `python` from PATH (the consumer can install deps there before this step).
+        if [ -n "$TW_CRITERIA_PYTHON" ]; then args+=(--python "$TW_CRITERIA_PYTHON")
+        elif py=$(command -v python); then args+=(--python "$py"); fi
         "$RUNNER_TEMP/tripwire-venv/bin/python" -P -m tripwire "${args[@]}"
         code=$?
         # Do not fail here: the Gate decides, and it runs after the verdict has been uploaded. A

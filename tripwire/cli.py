@@ -183,9 +183,11 @@ def cmd_criteria(a) -> int:
     try:
         verdict, code = criteria.run(Path(a.path), file=a.file, history=not a.no_history,
                                      baseline=a.baseline, config_from=a.config_from,
-                                     allow_exec=a.allow_exec)
+                                     allow_exec=a.allow_exec, python=a.python)
     except criteria.CriteriaError as exc:
         print(f"tripwire criteria: {exc}", file=sys.stderr)
+        verdict = criteria.error_verdict(Path(a.path), str(exc))
+        _write(criteria.to_text(verdict) if a.format == "text" else criteria.write_json(verdict), a.output)
         return 2
     _write(criteria.to_text(verdict) if a.format == "text" else criteria.write_json(verdict), a.output)
     return code
@@ -223,6 +225,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--config-from", metavar="DIR", help="trusted directory for the manifest, .tripwireignore and baseline")
     c.add_argument("--allow-exec", action="store_true",
                    help="allow test/command checks to execute code from the scanned tree (default: refuse)")
+    c.add_argument("--python", metavar="EXE",
+                   help="Python interpreter for test: checks (default: the interpreter running the guard)")
     c.set_defaults(func=cmd_criteria)
     return p
 
