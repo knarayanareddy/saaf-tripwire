@@ -196,8 +196,31 @@ def cmd_criteria(a) -> int:
     return code
 
 
+def cmd_audit(a) -> int:
+    """Validate a six-phase audit report and its coverage ledger (product-side verifier)."""
+    from . import audit
+    if a.audit_cmd == "schema":
+        docs = {"report": audit.report_schema(), "ledger": audit.ledger_schema()}
+        _write(json.dumps(docs, indent=2), getattr(a, "output", None))
+        return 0
+    if a.audit_cmd == "template":
+        _write(json.dumps(audit.ledger_template(), indent=2), getattr(a, "output", None))
+        return 0
+    try:
+        findings = json.loads(Path(a.findings).read_text(encoding="utf-8"))
+        ledger = json.loads(Path(a.ledger).read_text(encoding="utf-8")) if a.ledger else None
+    except (OSError, ValueError) as exc:
+        print(f"tripwire audit: {exc}", file=sys.stderr)
+        return 2
+    errors = audit.verify(findings, ledger, root=a.root)
+    result = {"valid": not errors, "errors": errors, "summary": audit.summarize(findings, ledger),
+              "probes_run": False}
+    _write(audit.to_text(result) if a.format == "text" else json.dumps(result, indent=2), a.output)
+    return 1 if errors else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="tripwire", description="SAAF Tripwire: one guard built from a real audit of 50 SAAF repos.")
+    p = argparse.ArgumentParser(prog="tripwire", description="SAAF Tripwire: one guard built from a real audit of 45 SAAF repos.")
     p.add_argument("--version", action="version", version=f"tripwire {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("scan", help="scan a repository")
@@ -231,6 +254,21 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--python", metavar="EXE",
                    help="Python interpreter for test: checks (default: the interpreter running the guard)")
     c.set_defaults(func=cmd_criteria)
+    au = sub.add_parser("audit", help="validate a six-phase audit report and coverage ledger")
+    asub = au.add_subparsers(dest="audit_cmd", required=True)
+    av = asub.add_parser("verify", help="validate findings.json, the ledger and optionally trace files")
+    av.add_argument("findings", help="audit findings JSON (see tripwire audit schema)")
+    av.add_argument("--ledger", help="coverage ledger JSON (see tripwire audit template)")
+    av.add_argument("--root", help="also check that trace files and lines exist under this directory")
+    av.add_argument("--format", choices=("text", "json"), default="text")
+    av.add_argument("--output", "-o", help="write the result to FILE instead of stdout")
+    av.set_defaults(func=cmd_audit)
+    aschema = asub.add_parser("schema", help="print the shipped report and ledger JSON Schemas")
+    aschema.add_argument("--output", "-o", help="write the schemas to FILE instead of stdout")
+    aschema.set_defaults(func=cmd_audit)
+    at = asub.add_parser("template", help="print a schema-valid starter coverage ledger")
+    at.add_argument("--output", "-o", help="write the template to FILE instead of stdout")
+    at.set_defaults(func=cmd_audit)
     return p
 
 

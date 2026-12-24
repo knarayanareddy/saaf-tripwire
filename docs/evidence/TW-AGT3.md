@@ -12,5 +12,9 @@ see `docs/REVIEW-V2.md`.
 ## Tests
 
 Positive and safe cases are in `tests/test_v2.py` and `tests/test_v3.py`. The v0.3.0 cases cover stacked
-variation selectors, single-selector safe text, and binary audio that decodes as UTF-16. A payload spread
-one selector per visible character is a known open limit.
+variation selectors, single-selector safe text, and binary audio that decodes as UTF-16.
+
+Later follow-up cases cover a payload spread one selector per visible character. Interleaved selectors are
+decoded using both common byte mappings; printable text is flagged, and longer spread runs with varied
+selectors are flagged even when the bytes are not text. Normal single selectors and many emoji variation
+selectors stay quiet.

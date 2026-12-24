@@ -83,6 +83,21 @@ The action exposes it as the `verdict` output and the reusable workflow publishe
 that artifact with `attest-build-provenance`; requiring the check on `main` is a repository setting an admin
 must apply — see [docs/CRITERIA.md](docs/CRITERIA.md#sign-off-what-is-built-and-what-only-you-can-do).
 
+## Audit reports: schema, ledger and verifier
+Tripwire also ships the six-phase audit machinery: a JSON Schema for findings, a schema and starter
+coverage ledger, and a deterministic verifier (R-08).
+
+```
+python -P -m tripwire audit schema                         # print both JSON Schemas
+python -P -m tripwire audit template > coverage-ledger.json  # start a coverage ledger
+python -P -m tripwire audit verify findings.json --ledger coverage-ledger.json --root .
+```
+The verifier checks confirmed findings have a trace, probe, before/after observations, fix and status;
+checks rejected and needs-validation records have their required facts; checks the ledger has terminal
+statuses and evidence for every unit; and with `--root` checks that each trace file and line exists inside
+the audit root. It does **not** execute probe commands. Exit 0 = valid, 1 = invalid, 2 = read/parse error.
+See `tripwire/audit.py` and `tripwire/audit-report.schema.json`.
+
 ## The guard practises what it preaches
 Every action is pinned to a full commit SHA, the workflow has `contents: read`, `security-events: write` and
 `actions: read` only, no event data is expanded inside a shell, the guard runs with `python -P`, and the repo passes its own
@@ -146,5 +161,6 @@ repositories (44 confirmed findings) is kept in `docs/evidence/SUMMARY.json`; `d
 why it is a separate, historical corpus. See `docs/REVIEW-V2.md` and `docs/DECISIONS-V2.md`.
 
 ## Layout
-`tripwire/` engine, rules and CLI · `tripwire/fence.py` runtime injection guard · `tests/` fixtures per rule ·
-`docs/METHOD.md` the audit method · `docs/evidence/` per-rule hits on the real repos.
+`tripwire/` engine, rules and CLI · `tripwire/audit.py` audit schema, ledger and verifier · `tripwire/fence.py`
+runtime injection guard · `tests/` fixtures per rule · `docs/METHOD.md` the audit method · `docs/evidence/`
+per-rule hits on the real repos.

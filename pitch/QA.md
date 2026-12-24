@@ -32,7 +32,7 @@ Detail: it checks that a gate fails closed, not whether the gate's rule is right
 **6. How do we know it actually works?**
 
 We ran it on the real SAAF repos and checked each hit against the audit's confirmed findings.
-Detail: it flags the same file for 32 of the 65 confirmed weaknesses in the register, with 20 rules and 377 tests. Run `python3 demo/run_demo.py` to see it live.
+Detail: it flags the same file for 32 of the 65 confirmed weaknesses in the register, with 20 rules and 405 tests. Run `python3 demo/run_demo.py` to see it live.
 
 **7. Could an attacker switch the guard off?**
 

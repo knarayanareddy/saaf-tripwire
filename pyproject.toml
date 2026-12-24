@@ -24,7 +24,7 @@ version = { attr = "tripwire.__version__" }
 include = ["tripwire*"]
 
 [tool.setuptools.package-data]
-tripwire = ["**/*.json", "**/*.txt", "**/*.yml", "**/*.yaml"]
+tripwire = ["*.json", "**/*.json", "**/*.txt", "**/*.yml", "**/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
