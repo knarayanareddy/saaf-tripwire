@@ -6,7 +6,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = [ROOT / "action.yml", ROOT / ".github/workflows/tripwire.yml",
-         ROOT / ".github/workflows/self-scan.yml", ROOT / "examples/caller.yml"]
+         ROOT / ".github/workflows/self-scan.yml", ROOT / ".github/workflows/redteam-live.yml",
+         ROOT / "examples/caller.yml"]
 SHA_REF = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 

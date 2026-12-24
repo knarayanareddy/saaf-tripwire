@@ -138,7 +138,9 @@ def run(root: Path, *, file: str = ".tripwire/criteria.yml", history: bool = Tru
         baseline: str | None = None, config_from: str | None = None,
         allow_exec: bool = False) -> tuple[dict, int]:
     root = Path(root).resolve()
-    data, criteria = load_manifest(root, file)
+    # The manifest decides what "pass" means, so it is control-plane input exactly like .tripwireignore and the
+    # baseline: when a trusted directory is given (CI: the base commit) it is read from there, never from the PR.
+    data, criteria = load_manifest(Path(config_from) if config_from else root, file)
     try:
         commit = run_git(root, ["rev-parse", "HEAD"]).stdout.strip() or None
     except Exception:

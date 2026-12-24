@@ -71,19 +71,21 @@ runs:
         TW_FAIL_ON: ${{ inputs.fail-on }}
         TW_HISTORY: ${{ inputs.history }}
         TW_BASELINE: ${{ inputs.baseline }}
+        TW_CRITERIA: ${{ inputs.criteria }}
         TW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         TW_ACTION_PATH: ${{ github.action_path }}
         PYTHONPATH: ${{ runner.temp }}/tripwire-lib
       # python -P: the scanned repo is the working directory; -P keeps it off sys.path so a planted
       # tripwire/ package in that repo can never replace the guard (SAAF finding SA-41).
       #
-      # Control-plane config (.tripwireignore, the baseline) is taken from the BASE commit on a pull
-      # request, so the change under test cannot silence the findings it introduces (review R-01/R-02).
+      # Control-plane config (.tripwireignore, baseline, criteria manifest) is taken from the BASE
+      # commit on a pull request, so the change under test cannot silence or weaken its own check
+      # (review R-01/R-02, V2-01/V2-09).
       run: |
         set -uo pipefail
         config="$RUNNER_TEMP/tw-config"
-        if ! bash "$TW_ACTION_PATH/scripts/ci-config.sh" "$TW_PATH" "${TW_BASE_SHA:-}" "$TW_BASELINE" "$config"; then
-          echo "::error::refusing to run: control-plane config (.tripwireignore/baseline) could not be taken from the base commit"
+        if ! bash "$TW_ACTION_PATH/scripts/ci-config.sh" "$TW_PATH" "${TW_BASE_SHA:-}" "$TW_BASELINE" "$config" "$TW_CRITERIA"; then
+          echo "::error::refusing to run: control-plane config (.tripwireignore/baseline/criteria) could not be taken from the base commit"
           echo "exit-code=2" >> "$GITHUB_OUTPUT"
           exit 0
         fi
@@ -115,7 +117,8 @@ runs:
         TW_BASELINE: ${{ inputs.baseline }}
         PYTHONPATH: ${{ runner.temp }}/tripwire-lib
       # Rule checks only read the tree. `test:`/`command:` checks execute code and are refused
-      # unless criteria-exec is explicitly true; the scanned repo can supply the manifest.
+      # unless criteria-exec is explicitly true. The manifest comes from the trusted base copy
+      # through --config-from, never from the pull request head.
       run: |
         set -uo pipefail
         config="$RUNNER_TEMP/tw-config"

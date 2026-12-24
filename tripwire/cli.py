@@ -6,6 +6,7 @@ crashed (the guard fails closed: a file crafted to crash a rule must not silence
 from __future__ import annotations
 
 import argparse
+import collections
 import fnmatch
 import json
 import sys
@@ -52,9 +53,9 @@ def _ignored(file: str, patterns: list[str]) -> bool:
     return False
 
 
-def _load_baseline(path: str | None, config_root: Path) -> set[str]:
+def _load_baseline(path: str | None, config_root: Path) -> collections.Counter:
     if not path:
-        return set()
+        return collections.Counter()
     p = _resolve_config(config_root, path)
     try:
         data = json.loads(p.read_text())
@@ -65,7 +66,9 @@ def _load_baseline(path: str | None, config_root: Path) -> set[str]:
     except ValueError as exc:
         raise ValueError(f"baseline is not valid JSON: {p}") from exc
     items = data.get("accepted", data) if isinstance(data, dict) else data
-    return {i["fingerprint"] if isinstance(i, dict) else str(i) for i in items}
+    # One entry accepts ONE finding. A set would let a single accepted line silently cover every later
+    # finding in the same file whose message only differs by digits.
+    return collections.Counter(i["fingerprint"] if isinstance(i, dict) else str(i) for i in items)
 
 
 def scan(root: Path, history: bool = True, only: set[str] | None = None,
@@ -97,11 +100,12 @@ def scan(root: Path, history: bool = True, only: set[str] | None = None,
     patterns, refused = _load_ignore(config_root, ignore_file)
     accepted = _load_baseline(baseline, config_root)
     kept, n_ign, n_base, suppressed = [], 0, 0, []
-    for f in found:
+    for f in report.sort_findings(found):
         if _ignored(f.file, patterns):
             n_ign += 1
             suppressed.append({"rule": f.rule, "file": f.file, "line": f.line, "reason": "ignore"})
-        elif report.fingerprint(f) in accepted:
+        elif accepted[report.fingerprint(f)] > 0:
+            accepted[report.fingerprint(f)] -= 1
             n_base += 1
             suppressed.append({"rule": f.rule, "file": f.file, "line": f.line, "reason": "baseline"})
         else:
@@ -216,7 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--output", "-o", help="write the verdict to FILE instead of stdout")
     c.add_argument("--no-history", action="store_true", help="skip git-history rule checks")
     c.add_argument("--baseline", help="accepted findings used by rule checks")
-    c.add_argument("--config-from", metavar="DIR", help="trusted directory for .tripwireignore/baseline")
+    c.add_argument("--config-from", metavar="DIR", help="trusted directory for the manifest, .tripwireignore and baseline")
     c.add_argument("--allow-exec", action="store_true",
                    help="allow test/command checks to execute code from the scanned tree (default: refuse)")
     c.set_defaults(func=cmd_criteria)

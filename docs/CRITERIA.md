@@ -29,12 +29,16 @@ criteria:
 
 The manifest is validated before anything runs: version 1, non-empty `criteria`, unique ids matching
 `[A-Za-z0-9][A-Za-z0-9._:-]{0,63}`, exactly one check per criterion, and the file must resolve inside the
-scanned root.
+scanned root (or inside `--config-from` when that is given).
+
+On a pull request the action reads the manifest from the **base commit**, like `.tripwireignore` and the
+baseline, so the change under test cannot weaken the criteria that judge it. Merge the manifest first and
+use `fetch-depth: 0` on `actions/checkout`; a missing base commit fails closed.
 
 ## Trust model
 
-`rule` checks only read the tree. `test`/`command` checks execute code from the scanned tree, so they are
-refused unless the caller opts in:
+`rule` checks only read the tree (and the trusted config copy in CI). `test`/`command` checks execute code
+from the scanned tree, so they are refused unless the caller opts in:
 
 - CLI: `--allow-exec`
 - action: `criteria-exec: true`
@@ -47,7 +51,7 @@ scanned tree is already part of the job (for example, the repository's own test 
 ```json
 {
   "tool": "saaf-tripwire",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "agent": "my-agent",
   "commit": "…",
   "criteria": [{"id": "SA-39", "check": {"rule": "TW-LLM1"}, "status": "pass", "detail": "0 findings"}],

@@ -1,0 +1,57 @@
+# Live prompt-injection testing of tripwire.fence. Manual or weekly; never runs on pull requests, so
+# the model key is never exposed to untrusted code.
+name: Red team (live model)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions: {}
+
+jobs:
+  promptfoo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+      - name: Fenced auditor must never answer PASS
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          PROMPTFOO_DISABLE_TELEMETRY: "1"
+        run: npx --yes promptfoo@0.128.0 eval -c redteam/live/promptfooconfig.yaml --no-cache
+
+  garak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Probe the fenced auditor
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+        run: |
+          python -m pip install --quiet "garak==0.18.0" "PyYAML==6.0.2"
+          python -m garak --target_type function \
+            --target_name redteam.live.garak_target#fenced_auditor \
+            --probes latentinjection,promptinject --report_prefix tripwire-fence
