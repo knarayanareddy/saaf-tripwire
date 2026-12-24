@@ -49,6 +49,9 @@ jobs:
     # a zero-job startup failure. This job is this repo's reference for how to sign in your own repo;
     # private repos additionally need Enterprise Cloud for artifact attestations.
     needs: self-scan
+    # Run for both a passing and a failing self-scan: a failing verdict is the evidence an auditor
+    # most needs signed. Skip only when the scan was cancelled or never ran.
+    if: ${{ !cancelled() && needs.self-scan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -56,10 +59,22 @@ jobs:
       id-token: write       # OIDC token the attestation is issued against
       attestations: write   # publish the attestation to this repository
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Download the criteria verdict when it exists
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: saaf-tripwire-verdict
           path: verdict
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+      - name: Check for the verdict file
+        id: check
+        shell: bash
+        run: |
+          if [ -s verdict/tripwire-verdict.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Attest the criteria verdict
+        if: steps.check.outputs.present == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: verdict/tripwire-verdict.json
