@@ -5,9 +5,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = [ROOT / "action.yml", ROOT / ".github/workflows/tripwire.yml",
-         ROOT / ".github/workflows/self-scan.yml", ROOT / ".github/workflows/redteam-live.yml",
-         ROOT / "examples/caller.yml"]
+FILES = [ROOT / "action.yml", ROOT / "examples/caller.yml",
+         *sorted((ROOT / ".github/workflows").glob("*.yml"))]
 SHA_REF = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
@@ -62,6 +61,14 @@ def test_no_expressions_in_run_steps():
 def test_no_pull_request_target():
     for p in FILES:
         assert "pull_request_target" not in p.read_text()
+
+
+def test_run_steps_use_one_backslash_for_line_continuation():
+    # Two backslashes at the end of a line pass a literal backslash to the shell and start a new command.
+    for p in FILES:
+        for s in _steps(_load(p)):
+            for line in s.get("run", "").splitlines():
+                assert not line.rstrip().endswith("\\\\"), f"{p.name}: double backslash continuation"
 
 
 def test_reusable_workflow_contract():

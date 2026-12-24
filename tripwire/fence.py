@@ -125,12 +125,15 @@ _QUOTE_MAP = str.maketrans({
     "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'", "`": "'",
     "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "−": "-",
     "…": "...",
+    # neutralise() rewrites < > to ‹ ›, so a verbatim copy of the fenced text carries the replacements
+    "‹": "<", "›": ">",
 })
 
 
 def normalise_for_match(text: str) -> str:
     text = unicodedata.normalize("NFKC", str(text or ""))
     text = strip_invisible(text).translate(_QUOTE_MAP)
+    text = text.replace("[quoted] ", "")             # marker neutralise() puts before forged role headers
     text = re.sub(r"-\s*\n\s*", "", text)          # hyphenated line breaks from PDF extraction
     text = re.sub(r"[*_]{1,3}", "", text)            # markdown emphasis the model may add
     text = re.sub(r"\s+", " ", text).strip().casefold()

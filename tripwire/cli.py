@@ -18,6 +18,8 @@ from .model import Context, SEVERITIES
 
 FAIL_LEVELS = ("critical", "high", "medium", "low")
 BROAD_PATTERNS = {"", "*", "**", "**/*", "/", ".", "./", "*/**", "/*", "/**"}
+# Unrelated nested paths: a pattern matching both (`?*`, `*.*`, `**/*.*`) is a kill switch, not an exception.
+CANARIES = ("src/b.js", "deploy/c/d.yml")
 
 
 def _rule_meta(mods) -> list[dict]:
@@ -39,7 +41,8 @@ def _load_ignore(config_root: Path, name: str) -> tuple[list[str], list[str]]:
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
-        (refused if line in BROAD_PATTERNS else keep).append(line)
+        too_broad = line in BROAD_PATTERNS or all(_ignored(c, [line]) for c in CANARIES)
+        (refused if too_broad else keep).append(line)
     return keep, refused
 
 

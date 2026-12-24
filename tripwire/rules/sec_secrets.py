@@ -169,7 +169,19 @@ def _fp(v: str) -> str:
     return hashlib.sha256(v.encode()).hexdigest()
 
 
-def read_text(data: bytes) -> str | None:
+# Files with these names are source or config whatever bytes they hold: one NUL in a comment must not hide them.
+ALWAYS_TEXT = re.compile(
+    r"(\.(py|js|mjs|cjs|jsx|ts|tsx|sh|bash|rb|php|go|rs|java|cs|md|json|ya?ml|toml|ini|cfg|conf|txt|sql|tf|properties)"
+    r"|(^|/)\.env[^/]*|(^|/)Dockerfile[^/]*)$", re.I)
+
+
+# The same names as git pathspecs, for the second history pass (git shows no diff for a file holding a NUL).
+TEXT_PATHSPECS = tuple(f":(icase,glob)**/{g}" for g in (
+    *(f"*.{e}" for e in ("py js mjs cjs jsx ts tsx sh bash rb php go rs java cs md json yaml yml toml ini cfg conf "
+                         "txt sql tf properties").split()), ".env*", "Dockerfile*"))
+
+
+def read_text(data: bytes, name: str = "") -> str | None:
     """UTF-8, or UTF-16 (BOM or interleaved NULs); None for binary."""
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return data.decode("utf-16", errors="replace")
@@ -179,7 +191,7 @@ def read_text(data: bytes) -> str | None:
             return data.decode("utf-16-le", errors="replace")
         if len(head) > 16 and head[0::2].count(0) > len(head) * 0.4:
             return data.decode("utf-16-be", errors="replace")
-        return None
+        return data.decode("utf-8", errors="replace") if ALWAYS_TEXT.search(name) else None
     return data.decode("utf-8", errors="replace")
 
 
@@ -189,7 +201,7 @@ def check(ctx: Context) -> list[Finding]:
     for p in files_of(ctx):
         r = rel(ctx, p)
         try:
-            text = read_text(p.read_bytes())
+            text = read_text(p.read_bytes(), r)
         except OSError:
             continue
         if text is None:
@@ -225,15 +237,20 @@ def _history(ctx: Context, seen: set[str]) -> list[Finding]:
         raise RuntimeError("history scan requested but the repository is a shallow clone; "
                            "check out with fetch-depth: 0 (or pass --no-history)")
     try:
-        r = run_git(ctx.root, ["log", "--all", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv",
-                               "--no-renames", "--format=%x00commit %H"], timeout=60)
+        log = ["log", "--all", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv",
+               "--no-renames", "--format=%x00commit %H"]
+        r = run_git(ctx.root, log, timeout=60)
+        # --text forces a diff for NUL-padded source; limited to text names so binary assets stay out.
+        forced = run_git(ctx.root, [*log, "--text", "--", *TEXT_PATHSPECS], timeout=60) if r.returncode == 0 else None
     except Exception as exc:
         raise RuntimeError(f"git history scan failed ({type(exc).__name__}); refusing to report clean") from exc
     if r.returncode != 0:
         if "does not have any commits" in (r.stderr or ""):
             return []
         raise RuntimeError(f"git history scan failed: {(r.stderr or '').strip()[:200]}")
-    out = r.stdout
+    if forced is not None and forced.returncode != 0:
+        raise RuntimeError(f"git history scan failed: {(forced.stderr or '').strip()[:200]}")
+    out = r.stdout + "\n" + (forced.stdout if forced is not None else "")
     found: dict[str, Finding] = {}
     commit, path = "", ""
     lines = out.splitlines()

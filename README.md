@@ -113,6 +113,15 @@ Filled by `scripts/evidence.py`. A confirmed finding is *in scope* of a rule whe
 Scanned 50 repos in 130.8s. Static rules catch **27/29** of the confirmed findings they target; those are 29 of all 44 confirmed findings. The rest (business logic, spec-to-code gaps, LLM output trust) are what the skill's method and `tripwire.fence` are for.
 <!-- EVIDENCE:END -->
 
+## New in 0.3.0
+- **Agent rules see more:** command-valued and endpoint-redirecting settings, Cursor hooks, Codex/Gemini MCP
+  configs, shell-wrapped launches, unpinned images, stacked variation selectors.
+- **Secrets:** a NUL byte no longer hides a source file from TW-SEC1, in the tree or in history.
+- **Fence and criteria:** honest quotes containing `<`/`>` ground; checks no longer receive CI command files or keys.
+- **SARIF:** CWE and OWASP LLM tags. Optional AI-Infra-Guard skill scan (`.github/workflows/skill-scan.yml`).
+
+See `docs/REVIEW-V3.md` and `docs/DECISIONS-V3.md`.
+
 ## New in 0.2.0
 - **Coding-agent files:** TW-AGT1 (MCP servers), TW-AGT2 (hooks and blanket permissions), TW-AGT3 (invisible text).
 - **No silent skips:** TW-COV1 reports files that were too large or would not parse.
