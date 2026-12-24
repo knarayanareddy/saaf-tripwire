@@ -1,8 +1,12 @@
 # The SAAF audit method (for humans)
 
-SAAF Tripwire's rules come from a probe-backed audit of all 50 SAAF-Project repositories
-(44 confirmed findings, 40 rejected candidates, 114 deterministic probes, 44 of 44 fixes flipped in a staging tree).
+SAAF Tripwire's rules come from a probe-backed audit of the SAAF-Project organisation. The shipped register
+(`docs/FINDINGS-REGISTER.md`) pins 45 repositories and records 65 confirmed findings (5 critical, 32 high,
+28 medium): 40 executed, 24 swept, 1 portfolio. It also records 84 rejected candidates. In staging copies, 38
+executed findings flipped from vulnerable to fixed and 2 were recorded as already-patched baselines.
 This is the method that produced them, condensed. The full prompt is `AGENT-PROMPT.md` in the audit workspace.
+The earlier 0.1.0 probe corpus (50 repositories, 44 confirmed findings, 114 probes) is kept as historical
+data in `docs/evidence/SUMMARY.json`; see `docs/evidence/README.md`.
 
 ## The one rule
 **Every finding is executed, not inferred.** A claim you could not run is a rejected candidate with the reason
@@ -36,8 +40,8 @@ written down, or an item in NEEDS-VALIDATION. It is never a finding.
    and "remediation progress" are different numbers. Report the counts you got, including zeros and skipped repos.
 
 ## Lessons from the SAAF run
-- **Time-box honestly.** The run was ~75 minutes; 34 reproduced candidates were not finished by a verifier and
-  were reported only in NEEDS-VALIDATION, not as findings.
+- **Time-box honestly.** In the earlier 50-repository run, 34 reproduced candidates were not finished by a
+  verifier and were reported only in NEEDS-VALIDATION, not as findings.
 - **Never confirm what you did not check.** Where a verifier did not run its own variant payload, the finding is
   marked provisional.
 - **Probe the entrypoint, not a helper.** Probing a predicate beside the route produced false negatives.

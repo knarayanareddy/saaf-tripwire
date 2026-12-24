@@ -138,8 +138,8 @@ checks you actually required; a doc that claims enforcement it does not have is 
 ## Limits
 
 - A rule criterion is only as good as the rule; a criterion with no rule must be a test or command.
-- In the 50-repo evidence run, 27 of 29 in-scope findings were caught; findings outside the rule set can
-  only be locked in by a repository-specific test.
+- In the shipped register match, Tripwire flags 32 of the 65 confirmed findings (22 of the 40 live-tested);
+  findings outside the rule set can only be locked in by a repository-specific test.
 - `test`/`command` checks inherit the runner's environment; a missing `pytest` is reported as an error,
   never as a pass.
 

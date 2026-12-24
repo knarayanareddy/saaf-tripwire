@@ -1,5 +1,7 @@
 # TW-CI3 evidence — guard shadowed by a module in the scanned repo
 
+> Legacy `SA-xx` IDs on this page come from the 0.1.0 50-repo corpus, not the shipped register; see [README.md](README.md).
+
 | Repo | File:line | Matches |
 |---|---|---|
 | saaf-guard | .github/workflows/saaf-guard.yml:28 — `PYTHONPATH="$RUNNER_TEMP/saaf-guard" python -m saaf_guard.check . --history --fail-on high` (low) | **SA-41** |

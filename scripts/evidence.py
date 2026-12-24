@@ -1,6 +1,7 @@
-"""Run Tripwire across the audited SAAF repos and score it against the confirmed audit findings.
+"""Run Tripwire across the legacy 0.1.0 SAAF repo corpus and score it against those confirmed findings.
 
-Read-only on the audit workspace. Writes docs/evidence/SUMMARY.json and fills the README evidence table.
+Read-only on the audit workspace. Writes docs/evidence/SUMMARY.json only. README now shows the shipped
+register match (docs/evidence/register-match.json) instead; this script's 50-repo corpus is historical.
 
 Definitions (stated in the README):
 - A confirmed finding is IN SCOPE of a rule if the rule names its SA id (in RULE["seen_in"] or in
@@ -23,7 +24,6 @@ sys.path.insert(0, str(HERE))
 from tripwire import cli, engine  # noqa: E402
 
 SA = re.compile(r"SA-\d+")
-START, END = "<!-- EVIDENCE:START -->", "<!-- EVIDENCE:END -->"
 
 
 def anchors(f: dict, repos: set[str]) -> list[tuple[str, str]]:
@@ -113,12 +113,6 @@ def main() -> int:
                  f"findings they target; those are {len(scoped)} of all {len(confirmed)} confirmed findings. The rest "
                  f"(business logic, spec-to-code gaps, LLM output trust) are what the skill's method and `tripwire.fence` are for.")
     table = "\n".join(lines)
-    readme = HERE / "README.md"
-    txt = readme.read_text()
-    if START in txt and END in txt:
-        pre, rest = txt.split(START, 1)
-        txt = pre + START + "\n" + table + "\n" + END + rest.split(END, 1)[1]
-        readme.write_text(txt)
     print(table)
     return 0
 

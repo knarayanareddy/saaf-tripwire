@@ -1,5 +1,7 @@
 # TW-CI2 evidence — workflow injection & token scope
 
+> Legacy `SA-xx` IDs on this page come from the 0.1.0 50-repo corpus, not the shipped register; see [README.md](README.md).
+
 No SAAF repo currently expands `${{ github.event.* }}` into `run:`/github-script or uses `pull_request_target` with a head checkout — consistent with the audit (COVERAGE: saaf-guard "no ${{ github.event.* }} in run: → no workflow injection").
 
 | Repo | Hit | Matches |

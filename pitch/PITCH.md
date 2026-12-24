@@ -14,13 +14,13 @@ She never clicks anything. Two lines of code made it possible: the tool accepts 
 
 We did not imagine this. We reproduced it with a test: a fake evil website sent the request, and the tool went straight to the commit step.
 
-## 2. What we found across 50 repos (0:35 to 1:05)
+## 2. What we found across 45 repos (0:35 to 1:05)
 
-That was one of many. We attacked all 50 repositories in the SAAF organisation.
+That was one of many. We pinned 45 repositories in the SAAF organisation and wrote every finding in a public register.
 
-- **44 weaknesses confirmed.** Each one has a test that fails before the fix and passes after.
-- **6 of them high.** An invoice with an unknown purchase order still gets approved and paid. Anyone who can reach one server can read its files. Real-looking API keys are still sitting in git history.
-- **40 suspects thrown out** by an independent checker, and 34 more still waiting for a checker, so we did not count them.
+- **65 weaknesses confirmed:** 5 critical, 32 high, 28 medium. 40 were proven with a live test, 24 came from a rule sweep, and 1 covers the whole organisation.
+- **38 fixes shown to work** in a staging copy, plus 2 already-patched baselines. An invoice with an unknown purchase order still gets approved and paid. Anyone who can reach one server can read its files. Real-looking API keys are still sitting in git history.
+- **84 suspects thrown out** by an independent checker, with the evidence that disproved them.
 
 The same mistakes kept coming back, repo after repo. That is the point: if they repeat, a guard can catch them.
 
@@ -50,9 +50,9 @@ Got an old repo full of old problems? Record today's list once as a baseline. Fr
 
 *(Run `python3 demo/run_demo.py`.)*
 
-We ran Tripwire on the real SAAF repos. It catches **{{RECALL}}** of the confirmed weaknesses its rules aim at, including the Agent-Auditor attack I opened with.
+We ran Tripwire on the real SAAF repos. It flags the same file for **32 of the 65** confirmed weaknesses in the register, including 22 of the 40 live-tested ones and the Agent-Auditor attack I opened with.
 
-That is **{{RULES}}** rules, and every rule names the SAAF repos where we saw the problem. And **{{TESTS}}** tests make sure each rule fires on the bad pattern and stays quiet on safe look-alikes.
+That is **20** rules, and every rule names the SAAF repos where we saw the problem. And **377** tests make sure each rule fires on the bad pattern and stays quiet on safe look-alikes.
 
 ## 6. Why it wins (2:40 to 3:00)
 

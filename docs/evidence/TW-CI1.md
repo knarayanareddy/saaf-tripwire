@@ -1,5 +1,7 @@
 # TW-CI1 evidence — actions not pinned to a commit SHA
 
+> Legacy `SA-xx` IDs on this page come from the 0.1.0 50-repo corpus, not the shipped register; see [README.md](README.md).
+
 All 5 references of **SA-24** fire (low; no non-GITHUB_TOKEN secrets in those workflows → not raised to medium):
 
 | Repo | File:line | Ref |

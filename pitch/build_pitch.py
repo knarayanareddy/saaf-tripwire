@@ -1,8 +1,8 @@
 """Build pitch/pitch.html from the live rule set.
 
 Reads every tripwire/rules/*.py RULE dict with ast (never imports the rule code), counts the test
-fixtures, and, if scripts/evidence.py has run, reads docs/evidence/SUMMARY.json for recall.
-Re-run after rules change:  python3 pitch/build_pitch.py
+fixtures, and reads docs/evidence/register-match.json for the shipped register recall.
+Re-run after rules or register-match.json change:  python3 pitch/build_pitch.py
 Output is one self-contained, offline HTML file: no external URLs, fonts or scripts.
 """
 from __future__ import annotations
@@ -45,12 +45,18 @@ def count_cases() -> int:
     return sum(1 for d in fx.glob("*/*") if d.is_dir() and d.name.split("_")[0] in ("vulnerable", "safe", "info"))
 
 
-def load_summary() -> dict | None:
-    p = ROOT / "docs" / "evidence" / "SUMMARY.json"
+def load_register_match() -> tuple[int, int, int, int]:
+    """(flagged, confirmed, flagged executed, executed) from the shipped register match."""
+    p = ROOT / "docs" / "evidence" / "register-match.json"
     try:
-        return json.loads(p.read_text())
+        data = json.loads(p.read_text())
     except (OSError, ValueError):
-        return None
+        return 0, 0, 0, 0
+    records = data.get("records", [])
+    caught = data.get("caught", [])
+    executed_total = sum(1 for r in records if r.get("tier") == "executed")
+    executed_caught = sum(1 for c in caught if c[2] == "executed")
+    return len(caught), len(records), executed_caught, executed_total
 
 
 def esc(s) -> str:
@@ -78,14 +84,14 @@ def rule_rows(rules: list[dict]) -> str:
 def main() -> int:
     rules = load_rules()
     cases = count_cases()
-    summ = load_summary()
-    if summ and summ.get("confirmed_in_scope"):
-        recall = f'{summ["caught_in_scope"]}/{summ["confirmed_in_scope"]}'
-        recall_note = (f'of the confirmed findings the rules target were caught on the real repos '
-                       f'({summ.get("repos_scanned", "?")} repos scanned in {summ.get("seconds", "?")} s)')
+    caught, total, caught_exec, total_exec = load_register_match()
+    if total:
+        recall = f"{caught}/{total}"
+        recall_note = (f"of the {total} confirmed weaknesses in the register were flagged on the real repos "
+                       f"({caught_exec} of the {total_exec} live-tested)")
     else:
-        recall = "{{RECALL}}"
-        recall_note = "of the confirmed findings the rules target, caught on the real repos (run scripts/evidence.py)"
+        recall = "not measured"
+        recall_note = "of the confirmed weaknesses in the register were flagged on the real repos"
     page = TEMPLATE
     for k, v in {
         "%%RULE_ROWS%%": rule_rows(rules) or '<tr><td colspan="3">Rules are still being built.</td></tr>',
@@ -106,7 +112,7 @@ TEMPLATE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SAAF Tripwire</title>
-<meta name="description" content="One guard, three faces: a deterministic security check built from a probe-backed audit of all 50 SAAF repos.">
+<meta name="description" content="One guard, three faces: a deterministic security check built from a probe-backed audit of the SAAF organisation.">
 <style>
 :root{
   --bg:#f6f4ef; --surface:#ffffff; --surface-2:#efece4; --ink:#16181d; --ink-2:#4a4f5a; --ink-3:#7a808c;
@@ -212,7 +218,7 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
 </header>
 
 <div class="hero">
-  <div class="kicker">One guard &middot; built from 50 real repos</div>
+  <div class="kicker">One guard &middot; built from 45 real repos</div>
   <h1>The bad actor trips the wire <em>before</em> the code ships.</h1>
   <p class="lede">We attacked every SAAF agent repository, proved each weakness with a before-and-after test, and turned what kept repeating into one guard any SAAF repo can switch on in three lines.</p>
 </div>
@@ -221,13 +227,13 @@ footer{padding:28px 0 48px;color:var(--ink-3);font-size:13px;border-top:1px soli
   <div class="kicker">The problem</div>
   <h2>What we found across the SAAF organisation</h2>
   <div class="stats">
-    <div class="stat"><b>50</b><span>repositories audited, end to end (48 with code, 2 empty)</span></div>
-    <div class="stat"><b class="hot">44</b><span>weaknesses confirmed, each with a test that fails before the fix and passes after</span></div>
-    <div class="stat"><b>6</b><span>rated high: payments released, server files read, live-looking keys in git history</span></div>
+    <div class="stat"><b>45</b><span>repositories pinned by commit SHA</span></div>
+    <div class="stat"><b class="hot">65</b><span>weaknesses confirmed: 5 critical, 32 high, 28 medium</span></div>
+    <div class="stat"><b>5</b><span>rated critical, 32 high: payments released, server files read, live-looking keys in git history</span></div>
   </div>
-  <p class="fine">Also: 40 suspected issues rejected by an independent checker, 34 still waiting for a checker and not counted. Every one of the 44 fixes was shown to work in a staging copy. Nothing was pushed to SAAF repos.</p>
+  <p class="fine">Also: 84 suspected issues rejected by an independent checker. 40 findings were proven by a live test, 24 by a rule sweep and 1 applies to the whole organisation. 38 fixes were shown to work in a staging copy and 2 were already-patched baselines. Nothing was pushed to SAAF repos.</p>
   <div class="story">
-    <span class="tag">The bad actor &middot; Agent-Auditor (SA-07)</span>
+    <span class="tag">The bad actor &middot; Agent-Auditor (G-P06)</span>
     <p>An auditor runs Agent-Auditor on their laptop and opens an ordinary-looking web page. That page quietly tells the tool to create a branch and commit the attacker&rsquo;s text to any GitHub repo the auditor can write to, under the auditor&rsquo;s name. Two lines made it possible: the server accepts calls from <em>any</em> website, and it asks for no login.</p>
   </div>
 </section>
@@ -355,7 +361,7 @@ python3 demo/run_demo.py</pre>
   </div>
 </section>
 
-<footer>SAAF Tripwire &middot; built from the SAAF-Project red-team audit (50 repos, 44 confirmed findings, 114 before/after probes). Audited repos were never modified.</footer>
+<footer>SAAF Tripwire &middot; built from the SAAF-Project red-team audit (45 repos, 65 confirmed findings). Audited repos were never modified.</footer>
 </div>
 <script>
 (function(){

@@ -1,5 +1,7 @@
 # TW-SEC1 evidence — secrets in tree and reachable git history
 
+> Legacy `SA-xx` IDs on this page come from the 0.1.0 50-repo corpus, not the shipped register; see [README.md](README.md).
+
 Run: `engine.run(repo, only={"TW-SEC1"})` (history on) against `~/saaf-redteam/work/repos/*` (read-only), 2026-11-10.
 Values are never printed: only the first 4 chars, the length and the provider class.
 

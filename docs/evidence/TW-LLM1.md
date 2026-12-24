@@ -1,5 +1,7 @@
 # TW-LLM1 evidence
 
+> Legacy `SA-xx` IDs on this page come from the 0.1.0 50-repo corpus, not the shipped register; see [README.md](README.md).
+
 Run: `engine.run(~/saaf-redteam/work/repos/<repo>, history=False, only={'TW-LLM1'})` (read-only).
 
 ## Hits on audited repos

@@ -1,5 +1,7 @@
 # TW-DEP1 evidence — dependency hygiene (offline)
 
+> Legacy `SA-xx` IDs on this page come from the 0.1.0 50-repo corpus, not the shipped register; see [README.md](README.md).
+
 Offline only. The online advisory check (`pip-audit` / `npm audit --audit-level=critical`) is run by the CI wrapper, not by this rule. Severity capped at medium.
 
 Hits in the repos the audit's COVERAGE.md marked "deps unpinned" (no SA id — coverage notes):
