@@ -189,10 +189,16 @@ def test_self_scan_signs_the_verdict_in_a_caller_job():
     jobs = _load(ROOT / ".github/workflows/self-scan.yml")["jobs"]
     sign = jobs["sign"]
     assert sign["needs"] == "self-scan"
+    # A failing self-scan must still reach this job when the verdict artifact exists.
+    assert "needs.self-scan.result" in sign["if"] and "!cancelled()" in sign["if"]
     assert sign["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
-    assert [s["uses"].split("@")[0] for s in sign["steps"]] == [
+    assert [s["uses"].split("@")[0] for s in sign["steps"] if "uses" in s] == [
         "actions/download-artifact", "actions/attest-build-provenance"]
-    assert sign["steps"][1]["with"]["subject-path"].endswith("tripwire-verdict.json")
+    download = [s for s in sign["steps"] if s.get("uses", "").startswith("actions/download-artifact@")][0]
+    assert download["continue-on-error"] is True
+    attest = [s for s in sign["steps"] if s.get("uses", "").startswith("actions/attest-build-provenance@")][0]
+    assert attest["if"] == "steps.check.outputs.present == 'true'"
+    assert attest["with"]["subject-path"].endswith("tripwire-verdict.json")
     # The signing scopes stay out of the called workflow: a called job may only request what its
     # caller grants, so adding them there would fail every existing consumer at startup.
     assert set(_guard_permissions()) == {"contents", "security-events", "actions"}

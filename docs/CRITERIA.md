@@ -99,7 +99,9 @@ does, after the verdict file exists, so there is no path where a "no" returns be
 
 **2. Attest it (built here, opt-in for you).** `.github/workflows/self-scan.yml` has a `sign` job that
 attests the downloaded verdict with `actions/attest-build-provenance`, binding it to this commit and this
-workflow run:
+workflow run. It runs when the self-scan fails as well as when it passes, downloads the verdict artifact
+when one exists, and attests it — so a failing verdict is kept and signed too. If the scan failed before
+producing a verdict artifact, the attestation step is skipped.
 
 ```bash
 gh attestation verify verdict/tripwire-verdict.json -R <owner>/<repo>
