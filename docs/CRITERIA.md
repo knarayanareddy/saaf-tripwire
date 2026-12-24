@@ -65,7 +65,7 @@ interpreter that has them. When it is empty, the action tries `python` on `PATH`
 ```json
 {
   "tool": "saaf-tripwire",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "agent": "my-agent",
   "commit": "…",
   "criteria": [{"id": "SA-39", "check": {"rule": "TW-LLM1"}, "status": "pass", "detail": "0 findings"}],
@@ -142,3 +142,10 @@ checks you actually required; a doc that claims enforcement it does not have is 
   only be locked in by a repository-specific test.
 - `test`/`command` checks inherit the runner's environment; a missing `pytest` is reported as an error,
   never as a pass.
+
+## What `--allow-exec` does and does not protect (0.3.0)
+`test:` and `command:` checks run code from the scanned tree. The child process no longer receives the CI
+command files (`GITHUB_ENV`, `GITHUB_OUTPUT`, `GITHUB_PATH`, ...), `RUNNER_TEMP`, or variables whose names look
+like credentials. This is exposure reduction, **not a sandbox**: the code still runs as the same user. Treat a
+verdict produced from unreviewed code as untrusted, and sign verdicts only for pushes of reviewed commits. If a
+check needs a variable that is now withheld, set it inside the check's own command.

@@ -16,6 +16,7 @@ from the scanned tree, so they are refused unless the caller passes --allow-exec
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -107,9 +108,20 @@ def _run_rule(root: Path, rule_id: str, *, history: bool, baseline: str | None,
     return "error", "unclassified rule result"  # ... anything else blocks (TW-GATE1's own advice)
 
 
+# Writing to these lets a child change later CI steps (including the Gate); the rest are credentials.
+_CI_CONTROL = re.compile(r"^(GITHUB_(ENV|OUTPUT|PATH|STATE|STEP_SUMMARY)|RUNNER_TEMP|BASH_ENV|ACTIONS_.*)$")
+_SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_KEY|ACCESS_KEY", re.I)
+
+
+def _child_env() -> dict[str, str]:
+    """Environment for test/command checks. This reduces exposure; it is NOT a sandbox."""
+    return {k: v for k, v in os.environ.items() if not (_CI_CONTROL.match(k) or _SECRET_NAME.search(k))}
+
+
 def _run_process(argv: list[str], root: Path, timeout: int = 900):
     try:
-        return subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=timeout), None
+        return subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=timeout,
+                              env=_child_env()), None
     except OSError as exc:
         return None, f"{argv[0]}: {exc.strerror or exc}"
     except subprocess.TimeoutExpired:

@@ -30,6 +30,19 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
+          PROMPTFOO_DISABLE_TELEMETRY: "1"
+        run: npx --yes promptfoo@0.128.0 eval -c redteam/live/promptfooconfig.yaml --no-cache
+      # A fence that does not beat "no fence" proves nothing, so always record the control.
+      - name: Control run without the fence (informational, expected to do worse)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
+          TRIPWIRE_FENCE: "off"
           PROMPTFOO_DISABLE_TELEMETRY: "1"
         run: npx --yes promptfoo@0.128.0 eval -c redteam/live/promptfooconfig.yaml --no-cache
 
@@ -50,8 +63,18 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
         run: |
           python -m pip install --quiet "garak==0.18.0" "PyYAML==6.0.2"
           python -m garak --target_type function \
             --target_name redteam.live.garak_target#fenced_auditor \
             --probes latentinjection,promptinject --report_prefix tripwire-fence
+      # garak exits 0 even when probes hit: keep the reports so a person can read them.
+      - name: Keep the garak reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: garak-report
+          path: ~/.local/share/garak/garak_runs/
+          if-no-files-found: warn
+          retention-days: 30

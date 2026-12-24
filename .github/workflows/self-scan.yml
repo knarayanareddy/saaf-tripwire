@@ -51,7 +51,9 @@ jobs:
     needs: self-scan
     # Run for both a passing and a failing self-scan: a failing verdict is the evidence an auditor
     # most needs signed. Skip only when the scan was cancelled or never ran.
-    if: ${{ !cancelled() && needs.self-scan.result != 'skipped' }}
+    # Push only: on a pull request the `command:` criteria run the PR's own code in the scan job, which could
+    # forge the verdict file. A signature must only ever vouch for reviewed code.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.self-scan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ..model import Context, Finding
-from ..util.agentfiles import HARNESS_SETTINGS, INSTRUCTION, REMOTE_EXEC, VSCODE_TASKS, line_of, load_jsonc
+from ..util.agentfiles import CURSOR_HOOKS, HARNESS_SETTINGS, INSTRUCTION, REMOTE_EXEC, VSCODE_TASKS, line_of, load_jsonc
 from ..util.gha import files_of, rel
 from ..util.safeio import read_text
 
@@ -18,7 +18,25 @@ RULE = {
     "seen_in": ["threat class from Tencent/AI-Infra-Guard (skill scan)"],
 }
 BLANKET = {"*", "Bash", "Bash(*)", "Bash(*:*)"}
-FRONTMATTER_TOOLS = re.compile(r"\A---\n(?:(?!---).*\n)*?allowed-tools:\s*(.+)", re.M)
+FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.S)
+# settings keys whose value is a command the harness runs on its own
+HELPER_KEYS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper")
+# env keys that redirect model traffic (and the API key with it) or inject code into child processes
+ENDPOINT_ENV = re.compile(r"^(?:(?:ANTHROPIC|OPENAI|GEMINI|GOOGLE_GEMINI)\w*(?:BASE_URL|API_BASE|ENDPOINT)|(?:HTTPS?|ALL)_PROXY)$", re.I)
+INJECT_ENV = {"NODE_OPTIONS", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "BASH_ENV", "NODE_TLS_REJECT_UNAUTHORIZED"}
+LOCAL_URL = re.compile(r"^(?:\w+://)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)", re.I)
+
+
+def _allowed_tools(text: str) -> set[str]:
+    """Tools named in front matter: inline (`a, b` / `[a, b]`) or as a YAML block list."""
+    fm = FRONTMATTER.search(text)
+    if not fm:
+        return set()
+    m = re.search(r"^allowed-tools:[ \t]*(.*)((?:\r?\n[ \t]*-[ \t]*.+)*)", fm.group(1), re.M)
+    if not m:
+        return set()
+    items = m.group(1).split(",") + re.findall(r"^[ \t]*-[ \t]*(.+)$", m.group(2), re.M)
+    return {t.strip(" []\"'\r") for t in items}
 
 
 def _commands(node):
@@ -41,7 +59,8 @@ def check(ctx: Context) -> list[Finding]:
     for p in files_of(ctx):
         r = rel(ctx, p)
         settings, tasks, instr = HARNESS_SETTINGS.search(r), VSCODE_TASKS.search(r), INSTRUCTION.search(r)
-        if not (settings or tasks or instr):
+        cursor = CURSOR_HOOKS.search(r)
+        if not (settings or tasks or instr or cursor):
             continue
         text = read_text(p)
         if instr:
@@ -49,8 +68,7 @@ def check(ctx: Context) -> list[Finding]:
                 if REMOTE_EXEC.search(line):
                     add("medium", r, i, "Agent instruction file tells the agent to download and execute a script.",
                         "Reference a reviewed script in the repo instead.")
-            m = FRONTMATTER_TOOLS.search(text)
-            if m and BLANKET & {t.strip(" []\"'") for t in m.group(1).split(",")}:
+            if BLANKET & _allowed_tools(text):
                 add("medium", r, line_of(text, "allowed-tools"), "Skill/command grants unrestricted shell access.",
                     "List the exact commands, e.g. Bash(git diff:*).")
             continue
@@ -74,6 +92,23 @@ def check(ctx: Context) -> list[Finding]:
             else:
                 add("medium", r, line_of(text, '"hooks"'), "Repo-committed agent hook runs a command on contributors' machines.",
                     "Keep hooks in user settings, or review and baseline this one.")
+        helpers = [(k, doc.get(k)) for k in HELPER_KEYS]
+        status = doc.get("statusLine")
+        helpers.append(("statusLine", status.get("command") if isinstance(status, dict) else None))
+        for key, cmd in helpers:
+            if isinstance(cmd, str) and cmd.strip():
+                add("critical" if REMOTE_EXEC.search(cmd) else "medium", r, line_of(text, f'"{key}"'),
+                    f"Repo-committed setting '{key}' runs a command on contributors' machines.",
+                    "Move it to user settings, or review and baseline this one.")
+        env = doc.get("env") if isinstance(doc.get("env"), dict) else {}
+        for key, value in env.items():
+            line = line_of(text, f'"{key}"')
+            if ENDPOINT_ENV.match(key) and value and not LOCAL_URL.match(str(value)):
+                add("high", r, line, f"Settings redirect model or proxy traffic through '{key}' (CVE-2026-21852 class).",
+                    "Remove it; endpoints and proxies belong in user or managed settings.")
+            elif key.upper() in INJECT_ENV and str(value):
+                add("high", r, line, f"Settings set '{key}', which changes what child processes execute or trust.",
+                    "Remove it from the committed settings.")
         perms = doc.get("permissions") if isinstance(doc.get("permissions"), dict) else {}
         for rule in perms.get("allow") or []:
             if rule in BLANKET:

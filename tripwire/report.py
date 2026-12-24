@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from . import __version__
+from . import __version__, mappings
 from .model import SEVERITIES, Finding
 
 INFO_URI = "https://github.com/SAAF-Project/saaf-tripwire"
@@ -129,7 +129,7 @@ def _rule_descriptor(rule: dict) -> dict:
         "help": {"text": f"{rule.get('why', '')} Seen in: {seen}.", "markdown": help_md},
         "helpUri": f"{INFO_URI}#rules",
         "defaultConfiguration": {"level": SARIF_LEVEL.get(sev, "warning")},
-        "properties": {"tags": ["security", rule.get("class", "")], "precision": "high",
+        "properties": {"tags": ["security", rule.get("class", ""), *mappings.tags(rule["id"])], "precision": "high",
                        "security-severity": SECURITY_SEVERITY.get(sev, "5.5"),
                        "problem.severity": "error" if SARIF_LEVEL.get(sev) == "error" else SARIF_LEVEL.get(sev, "warning")},
     }
