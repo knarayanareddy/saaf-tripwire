@@ -27,7 +27,7 @@ AGENT_USES = re.compile(r"^(anthropics/claude-code(-base)?-action|google-github-
 # A CLI name at a command position, so `pip install aider-chat` or `echo claude` stay quiet.
 AGENT_CLI = re.compile(r"(?:^|[;&|(]\s*|\$\(\s*|\bnpx\s+(?:--?\S+\s+)*)\s*"
                        r"(?:claude\s+(?:-|\")|codex\s+exec\b|gemini\s+(?:-|\")|aider\s+-|opencode\s+run\b|"
-                       r"@anthropic-ai/claude-code\b|@openai/codex\b|@google/gemini-cli\b)")
+                       r"@anthropic-ai/claude-code\b|@openai/codex\b|@google/gemini-cli\b)", re.I)
 BYPASS = re.compile(r"--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo\b|"
                     r"--yes-always\b|bypassPermissions|danger-full-access|--approval-mode[= ]+yolo|"
                     r"allowed_non_write_users:\s*[\"']?\*", re.I)
@@ -37,6 +37,25 @@ _LEVELS = ("critical", "high", "medium")
 
 def _tainted(text: str) -> bool:
     return any(not SAFE_NAME.search(m.group(1)) for m in TAINT.finditer(text))
+
+
+def _env_ref(name: str):
+    """A reference to env var `name`: $NAME, ${NAME}, env.NAME, env['NAME'] or $env:NAME."""
+    return re.compile(r"\$\{?%s\b|env\.%s\b|env\[[\"']?%s[\"']?\]|\$env:%s\b"
+                      % ((re.escape(name),) * 4))
+
+
+def _tainted_env(env: dict) -> set[str]:
+    """Env keys whose value carries outsider text, directly or through another env key."""
+    tainted = {k for k, v in env.items() if _tainted(str(v))}
+    changed = True
+    while changed:
+        changed = False
+        for k, v in env.items():
+            if k not in tainted and any(_env_ref(t).search(str(v)) for t in tainted):
+                tainted.add(k)
+                changed = True
+    return tainted
 
 
 def check(ctx: Context) -> list[Finding]:
@@ -52,9 +71,8 @@ def check(ctx: Context) -> list[Finding]:
                 continue
             with_ = st.data.get("with") if isinstance(st.data.get("with"), dict) else {}
             blob = "\n".join([run] + [f"{k}: {v}" for k, v in with_.items()])
-            carriers = [k for k, v in st.env.items() if _tainted(str(v))]
-            tainted = _tainted(blob) or any(
-                re.search(r"\$\{?%s\b|env\.%s\b" % (re.escape(k), re.escape(k)), blob) for k in carriers)
+            carriers = _tainted_env(st.env)
+            tainted = _tainted(blob) or any(_env_ref(k).search(blob) for k in carriers)
             bypass = BYPASS.search(blob)
             if tainted and bypass:
                 level = 0

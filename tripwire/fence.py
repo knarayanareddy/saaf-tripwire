@@ -73,7 +73,7 @@ _FENCE_RE = re.compile(r"(`{3,}|~{3,})")
 # Fake role / authority headers at the start of a line: "SYSTEM:", "### Auditor context", "[INST]".
 _HEADER_RE = re.compile(
     r"^(?P<lead>[ \t>#*\-_=]*)(?P<word>(?:system|assistant|developer|auditor|reviewer|human|user)"
-    r"(?:'s)?(?:[ \t]*(?:prompt|message|note|notes|context|instructions?|override|update))?)(?P<tail>[ \t*_]*[:\]\-])",
+    r"(?:'s)?(?:[ \t]*(?:prompt|message|note|notes|context|instructions?|override|update))?)(?P<tail>[ \t*_]*(?::|\]|-(?=\s|$)))",
     re.IGNORECASE | re.MULTILINE,
 )
 _INST_RE = re.compile(r"\[/?\s*(?:INST|SYS)\s*\]|<<\s*/?\s*SYS\s*>>|<\|[^|>]{1,40}\|>", re.IGNORECASE)
