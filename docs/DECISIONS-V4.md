@@ -55,7 +55,8 @@ under its current licence. It is still MIT. For an audit tool that may grade Ope
 grader is owned by a model vendor. The assertions here are our own Python, so grading does not depend on it.
 **Rejected.** (1) Replacing it with a home-made runner: the pytest tests already cover the offline part, and a
 second live runner is more code to own. (2) Making it a merge gate: see A1.
-**Cost.** Unpinned transitive npm packages in a job that holds the key.
+**Cost.** None for dependency drift: promptfoo and every transitive npm package are locked in
+`redteam/live/package-lock.json` and installed with scripts disabled. See C10.
 
 ### B3. PentestGPT: do not integrate
 **Why.** It is an agent that attacks running systems. Tripwire reads source. Joining them needs live targets,
@@ -81,6 +82,7 @@ attack. Only that one field is removed; anything that is not the expected JSON i
 weekly or manual and blocks nothing. Raise `--max-attack-rate` once you know your model's baseline noise.
 **Rejected.** Scoring the validated verdict with a custom garak detector: it is a plugin to maintain against
 garak internals, and promptfoo already grades verdicts.
+**Dependency lock.** garak and every transitive package are pinned by version and hash; see C10.
 
 ### B6. AI-Infra-Guard: keep as it is
 **Why.** It judges whether a skill's wording is malicious, which patterns cannot. It is already an opt-in,
@@ -167,3 +169,17 @@ The pin moved to the requirements file, so the test now checks both the hash fla
 Minor version bump: detection behaviour changes, so consumers may see new findings or lose old ones. Baselines
 use rule, file and message, so unchanged findings stay accepted. History, old evidence, the recall table and
 the upstream repository name were not edited.
+
+### C10. Lock the live red-team dependency trees
+**Decision.** `redteam/live/package.json` and `package-lock.json` pin promptfoo 0.128.0 and every npm package
+with integrity hashes; install with `npm ci --ignore-scripts`. `garak-requirements.txt` pins garak 0.18.0 and
+every transitive Python package with SHA-256 hashes for CPython 3.12 on Linux x86_64. `garak-build-requirements.txt`
+pins the build tools for `langdetect==1.0.9`, which has no wheel, and pip installs the runtime lock with
+`--require-hashes --no-build-isolation`. Both installs run in their own workflow steps before `LLM_API_KEY` is
+placed in a step environment.
+**Why.** A weekly job with a model key must not run code from unversioned transitive packages. Lockfiles make
+the installed tree reviewable and give the install step no access to the secret.
+**Rejected.** Keeping `npx --yes` and `pip install garak==0.18.0` as top-level pins only; their transitive
+dependencies still drift.
+**Cost.** The Python lock is platform-specific (Linux x86_64, CPython 3.12). Updating a tool means regenerating
+its lockfile, reviewing the diff, and keeping `--require-hashes` and `--no-build-isolation` in place.

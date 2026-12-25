@@ -62,7 +62,7 @@ read it, point `uses:` and `tripwire-repository` at a repository they can read.
 | Check | Result |
 |---|---|
 | Tests before | 419 passed (405 on base `f0d729e`; 14 from PR #14) |
-| Tests after | 470 passed (51 new cases; 1 existing assertion updated for the hashed requirement) |
+| Tests after | 473 passed (54 new cases; 1 existing assertion updated for the hashed requirement) |
 | Self-scan `--fail-on medium` with baseline, full history | 0 findings |
 | Criteria verdict | PASS 3/3 |
 | promptfoo 0.128.0, real run, stand-in model | working model 9/9 (exit 0); dead endpoint 2 failures (exit 100) |
@@ -84,6 +84,4 @@ The 13 new hits are in offensive-security skill files (Anthropic-Cybersecurity-S
 
 1. The detectors are line-based patterns. A command split across variables, or decoded at run time, gets through.
 2. `cropped_negations` only looks before the quote. "access reviews are performed, but never recorded" passes.
-3. `npx promptfoo@0.128.0` and `pip install garak==0.18.0` resolve unpinned transitive dependencies in jobs that
-   hold the model key. Use a key with a spend limit.
-4. Business-logic and spec-to-code findings still need a person.
+3. Business-logic and spec-to-code findings still need a person.

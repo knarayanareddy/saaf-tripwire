@@ -1,4 +1,5 @@
 """Structural checks for the CI wrappers (stands in for actionlint, which is not installed here)."""
+import json
 import re
 from pathlib import Path
 
@@ -172,6 +173,77 @@ def test_action_stages_the_guard_and_pins_its_dependency():
     assert scan["env"]["PYTHONPATH"].endswith("tripwire-lib")
     pyproject = (ROOT / "pyproject.toml").read_text()
     assert "PyYAML>=6" in pyproject                 # the import is a declared dependency
+
+
+def _hashed_pins(path):
+    pins = {}
+    current = None
+    for raw in path.read_text().splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if not raw[0].isspace():
+            match = re.fullmatch(r"([A-Za-z0-9_.-]+)==([^\s\\]+) \\", raw)
+            assert match, f"{path.name}: not an exact pin: {raw}"
+            current = match.group(1).lower()
+            pins[current] = 0
+        else:
+            assert current, f"{path.name}: hash before package"
+            assert re.fullmatch(r"\s+--hash=sha256:[0-9a-f]{64}(?: \\)?", raw), f"{path.name}: bad line: {raw}"
+            pins[current] += 1
+    return pins
+
+
+def test_live_promptfoo_is_installed_from_a_lockfile_before_the_key():
+    steps = _load(ROOT / ".github/workflows/redteam-live.yml")["jobs"]["promptfoo"]["steps"]
+    install = [s for s in steps if s.get("name") == "Install pinned promptfoo"][0]
+    assert install["working-directory"] == "redteam/live"
+    assert "npm ci --ignore-scripts" in install["run"]
+    assert "LLM_API_KEY" not in (install.get("env") or {})
+    for step in steps:
+        run = step.get("run", "")
+        assert "npx" not in run
+        if "secrets.LLM_API_KEY" in str(step.get("env") or {}):
+            assert "npm ci" not in run and "pip install" not in run
+    evals = [s for s in steps if "promptfoo eval" in s.get("run", "")]
+    assert len(evals) == 2
+    assert all(s["run"].startswith("redteam/live/node_modules/.bin/promptfoo eval") for s in evals)
+    pkg = json.loads((ROOT / "redteam/live/package.json").read_text())
+    lock = json.loads((ROOT / "redteam/live/package-lock.json").read_text())
+    assert pkg["dependencies"] == {"promptfoo": "0.128.0"}
+    assert lock["lockfileVersion"] == 3
+    assert lock["packages"][""]["dependencies"] == pkg["dependencies"]
+    assert lock["packages"]["node_modules/promptfoo"]["version"] == "0.128.0"
+    for name, meta in lock["packages"].items():
+        if not name:
+            continue
+        assert meta.get("resolved", "").startswith("https://registry.npmjs.org/"), name
+        assert meta.get("integrity", "").startswith("sha512-"), name
+
+
+def test_live_garak_is_installed_from_hashed_locks_before_the_key():
+    steps = _load(ROOT / ".github/workflows/redteam-live.yml")["jobs"]["garak"]["steps"]
+    install = [s for s in steps if s.get("name") == "Install pinned garak"][0]
+    run = install["run"]
+    assert "LLM_API_KEY" not in (install.get("env") or {})
+    assert "--require-hashes" in run and "--no-build-isolation" in run
+    assert "garak-build-requirements.txt" in run and "garak-requirements.txt" in run
+    probe = [s for s in steps if s.get("name") == "Probe the fenced auditor"][0]
+    assert "secrets.LLM_API_KEY" in str(probe.get("env") or {})
+    assert "pip install" not in probe["run"]
+    assert "$RUNNER_TEMP/garak-venv/bin/python" in probe["run"]
+    for step in steps:
+        if "secrets.LLM_API_KEY" in str(step.get("env") or {}):
+            assert "pip install" not in step.get("run", "")
+
+
+def test_live_garak_locks_cover_all_transitive_dependencies():
+    runtime = _hashed_pins(ROOT / "redteam/live/garak-requirements.txt")
+    build = _hashed_pins(ROOT / "redteam/live/garak-build-requirements.txt")
+    assert {"garak", "pyyaml", "langdetect", "torch", "transformers"} <= set(runtime)
+    assert len(runtime) > 100
+    assert {"packaging", "setuptools", "wheel"} <= set(build)
+    assert all(count > 0 for count in runtime.values())
+    assert all(count > 0 for count in build.values())
 
 
 def test_caller_is_short_and_pinned():
