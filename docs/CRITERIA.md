@@ -140,12 +140,32 @@ checks you actually required; a doc that claims enforcement it does not have is 
 - A rule criterion is only as good as the rule; a criterion with no rule must be a test or command.
 - In the shipped register match, Tripwire flags 32 of the 65 confirmed findings (22 of the 40 live-tested);
   findings outside the rule set can only be locked in by a repository-specific test.
-- `test`/`command` checks inherit the runner's environment; a missing `pytest` is reported as an error,
-  never as a pass.
+- `test`/`command` checks inherit the runner's non-secret environment; a missing `pytest` is reported as
+  an error, never as a pass.
 
-## What `--allow-exec` does and does not protect (0.3.0)
-`test:` and `command:` checks run code from the scanned tree. The child process no longer receives the CI
-command files (`GITHUB_ENV`, `GITHUB_OUTPUT`, `GITHUB_PATH`, ...), `RUNNER_TEMP`, or variables whose names look
-like credentials. This is exposure reduction, **not a sandbox**: the code still runs as the same user. Treat a
-verdict produced from unreviewed code as untrusted, and sign verdicts only for pushes of reviewed commits. If a
-check needs a variable that is now withheld, set it inside the check's own command.
+## What `--allow-exec` protects
+`test:` and `command:` checks run code from the scanned tree, but they do **not** run as the same user as the
+guard. On Linux they run in a sandbox built from user, mount, PID and network namespaces plus `chroot`:
+
+- **Different user.** When the guard is unprivileged, the check is uid 0 inside its own user namespace. The
+  host maps that uid back to the guard's uid, so the kernel grants no rights over host files. When the guard is
+  root, the check is dropped to uid/gid 65534 (`nobody`) after the `chroot`, and the repository copy belongs to
+  that uid.
+- **No host files.** The root is a temporary tree. The scanned tree is copied to `/work`; writes stay in that
+  copy and are discarded. `/usr`, `/etc`, the Python prefix and PATH directories are mounted read-only;
+  generic tool directories are not mounted whole. The host home directory, workspace outside the copy, and
+  `/proc` of host processes are not visible.
+- **No network.** The check gets a new network namespace with no external interfaces. Loopback is down.
+- **No inherited control.** The check does not receive the CI command files (`GITHUB_ENV`, `GITHUB_OUTPUT`,
+  `GITHUB_PATH`, ...), `RUNNER_TEMP`, or credential-named variables. `HOME` and `TMPDIR` point at the private
+  `/tmp`. Loader variables such as `LD_PRELOAD` and `PYTHONPATH` are removed.
+- **Fail closed.** This needs Linux with `unshare` (util-linux) and unprivileged user namespaces. Some
+  hosts (including Ubuntu 24.04 and GitHub-hosted Ubuntu runners) block unprivileged user namespaces with
+  AppArmor. In that case, if passwordless `sudo` is available, the guard uses it only to start the fixed
+  sandbox helper as root; the helper mounts the same tree and drops the check to `nobody`. The temporary
+  tree is deleted with `sudo`. If neither path works, the criterion returns `error` with exit 2 and the
+  check does not run.
+
+It is a namespace sandbox, not a virtual machine or a separate container image; the check still shares the
+kernel. A passing check still decides its own exit code, so sign verdicts only for reviewed commits. If a
+check needs a variable that is withheld, set it inside the check's own command.

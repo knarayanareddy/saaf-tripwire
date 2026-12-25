@@ -46,7 +46,7 @@ code runs in the job that writes the verdict. Signing is now push-only (design f
 ## Verification
 | Check | Result |
 |---|---|
-| Tests | 405 passed (328 original, 40 new in 0.3.0, 9 follow-up regression cases, 28 for the later AGT1/AGT3 and audit-verifier work) |
+| Tests | 412 passed (328 original, 40 new in 0.3.0, 9 follow-up regression cases, 35 for the later AGT1/AGT3, audit-verifier and criteria-sandbox work) |
 | Self-scan `--fail-on medium` with baseline, full history | 0 findings |
 | Criteria verdict with baseline | PASS 3/3 |
 | `docs/review/repro-2026-11-16.sh` | exit 0 |
@@ -77,6 +77,11 @@ decoded with both common byte mappings; normal emoji variation selectors stay qu
   65-finding register; the legacy 0.1.0 corpus is labelled in `docs/evidence/README.md`; legacy `SA-20+`
   IDs are marked historical; all 20 rules have evidence pages; and the pitch placeholders are filled.
 - `LICENSE` (MIT) is present.
+- **`--allow-exec` sandbox:** `test:`/`command:` checks now run in Linux user, mount, PID and network
+  namespaces plus `chroot`. The child runs as a different user (namespace uid 0 when the guard is
+  unprivileged, `nobody` when the guard is root), sees only a copied `/work` tree and read-only runtime
+  paths, has no network, and cannot write the host tree. If the sandbox cannot start, the criterion
+  returns `error` (exit 2) and the check does not run.
 
 ## Still open
-1. `--allow-exec` is not a sandbox. Code under test still runs as the same user as the guard.
+Nothing from this review remains open.

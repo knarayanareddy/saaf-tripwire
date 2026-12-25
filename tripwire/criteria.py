@@ -11,7 +11,9 @@ A manifest maps each audit criterion to one check:
 
 `rule` checks are read-only and always allowed. `test`/`command` checks execute code
 from the scanned tree, so they are refused unless the caller passes --allow-exec
-(the action exposes this as `criteria-exec`, default false).
+(the action exposes this as `criteria-exec`, default false). Allowed checks run in a
+Linux namespace sandbox, not as the guard user; if the sandbox cannot start, the
+criterion returns an error and the check does not run.
 """
 from __future__ import annotations
 
@@ -114,18 +116,18 @@ _SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRI
 
 
 def _child_env() -> dict[str, str]:
-    """Environment for test/command checks. This reduces exposure; it is NOT a sandbox."""
+    """Environment for test/command checks; the sandbox adds filesystem and user isolation."""
     return {k: v for k, v in os.environ.items() if not (_CI_CONTROL.match(k) or _SECRET_NAME.search(k))}
 
 
 def _run_process(argv: list[str], root: Path, timeout: int = 900):
+    from . import sandbox
     try:
-        return subprocess.run(argv, cwd=root, capture_output=True, text=True, timeout=timeout,
-                              env=_child_env()), None
+        return sandbox.run(argv, root, env=_child_env(), timeout=timeout)
+    except sandbox.SandboxError as exc:
+        return None, str(exc)
     except OSError as exc:
         return None, f"{argv[0]}: {exc.strerror or exc}"
-    except subprocess.TimeoutExpired:
-        return None, f"timed out after {timeout}s"
 
 
 def _last_line(proc: subprocess.CompletedProcess) -> str:

@@ -52,7 +52,7 @@ Got an old repo full of old problems? Record today's list once as a baseline. Fr
 
 We ran Tripwire on the real SAAF repos. It flags the same file for **32 of the 65** confirmed weaknesses in the register, including 22 of the 40 live-tested ones and the Agent-Auditor attack I opened with.
 
-That is **20** rules, and every rule names the SAAF repos where we saw the problem. And **405** tests make sure each rule fires on the bad pattern and stays quiet on safe look-alikes.
+That is **20** rules, and every rule names the SAAF repos where we saw the problem. And **412** tests make sure each rule fires on the bad pattern and stays quiet on safe look-alikes.
 
 ## 6. Why it wins (2:40 to 3:00)
 

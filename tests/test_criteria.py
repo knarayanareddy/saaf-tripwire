@@ -1,12 +1,14 @@
 """Criteria runner: per-agent pass/fail, safe by default."""
 import json
+import os
+import socket
 import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
-from tripwire import cli, criteria, report
+from tripwire import cli, criteria, report, sandbox
 
 VULN = '''from flask import Flask
 app = Flask(__name__)
@@ -116,6 +118,86 @@ def test_invalid_manifest_writes_error_verdict(tmp_path, capsys):
     assert v["summary"] == {"total": 0, "pass": 0, "fail": 0, "error": 1}
     assert "non-empty list" in v["error"]
     assert "criteria: `criteria:` must be a non-empty list" in capsys.readouterr().err
+
+
+def test_command_runs_as_a_different_user_in_a_sandbox(tmp_path):
+    root = _repo(tmp_path)
+    _manifest(root, [{"id": "uid", "kind": "command",
+                      "value": f'"{sys.executable}" -c "import os; print(os.geteuid())"'}])
+    v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 0 and v["criteria"][0]["status"] == "pass"
+    assert v["criteria"][0]["detail"] != str(os.geteuid())
+
+
+def test_sandbox_hides_host_files_and_discards_repo_writes(tmp_path):
+    secret = tmp_path / "outside-secret.txt"
+    secret.write_text("host-visible")
+    root = _repo(tmp_path / "repo")
+    _manifest(root, [
+        {"id": "write", "kind": "command",
+         "value": f'"{sys.executable}" -c "from pathlib import Path; Path(\'made.txt\').write_text(\'x\')"'},
+        {"id": "leak", "kind": "command",
+         "value": f'"{sys.executable}" -c "open({str(secret)!r}).read()"'},
+    ])
+    v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 1
+    assert [r["status"] for r in v["criteria"]] == ["pass", "fail"]
+    assert not (root / "made.txt").exists()
+    assert not (root / "outside-secret.txt").exists()
+
+
+def test_sandbox_runtime_is_read_only(tmp_path):
+    root = _repo(tmp_path)
+    _manifest(root, [{"id": "ro", "kind": "command",
+                      "value": f'"{sys.executable}" -c "open(\'/usr/tw-write-test\', \'w\').write(\'x\')"'}])
+    v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 1 and v["criteria"][0]["status"] == "fail"
+
+
+def test_sandbox_has_no_network_access(tmp_path):
+    root = _repo(tmp_path)
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        code_text = (
+            "import socket, sys; "
+            f"socket.create_connection(('127.0.0.1', {port}), timeout=1); "
+            "sys.exit(0)"
+        )
+        _manifest(root, [{"id": "net", "kind": "command",
+                          "value": f'"{sys.executable}" -c "{code_text}"'}])
+        v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 1 and v["criteria"][0]["status"] == "fail"
+
+
+def test_sandbox_unavailable_fails_closed_without_running_the_check(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    _manifest(root, [{"id": "write", "kind": "command",
+                      "value": f'"{sys.executable}" -c "open(\'pwned.txt\', \'w\').write(\'x\')"'}])
+    monkeypatch.setattr(sandbox, "_unshare", lambda: None)
+    v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 2 and v["verdict"] == "error"
+    assert "sandbox" in v["criteria"][0]["detail"]
+    assert not (root / "pwned.txt").exists()
+
+
+def test_sandbox_start_failure_fails_closed(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    _manifest(root, [{"id": "write", "kind": "command",
+                      "value": f'"{sys.executable}" -c "open(\'pwned.txt\', \'w\').write(\'x\')"'}])
+    monkeypatch.setattr(sandbox, "_unshare", lambda: "/bin/false")
+    v, code = criteria.run(root, history=False, allow_exec=True)
+    assert code == 2 and v["criteria"][0]["status"] == "error"
+    assert "sandbox failed to start" in v["criteria"][0]["detail"]
+    assert not (root / "pwned.txt").exists()
+
+
+def test_sandbox_timeout_kills_the_check(tmp_path):
+    root = _repo(tmp_path)
+    proc, err = sandbox.run([sys.executable, "-c", "import time; time.sleep(30)"], root,
+                            env=criteria._child_env(), timeout=1)
+    assert proc is None and "timed out after 1s" in err
 
 
 def test_command_detail_is_secret_masked(tmp_path):

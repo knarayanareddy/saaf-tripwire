@@ -29,7 +29,7 @@ on:
         type: string
         default: ""
       criteria-exec:
-        description: Allow test/command criteria checks to execute code from the repository.
+        description: Allow test/command criteria checks to execute code from the repository inside a sandbox.
         type: boolean
         default: false
       criteria-python:
