@@ -29,7 +29,7 @@ inputs:
     description: Optional path (relative to path) to a criteria manifest for per-criterion pass/fail.
     default: ""
   criteria-exec:
-    description: "Allow test/command criteria checks to execute code from the scanned tree. Off by default."
+    description: "Allow test/command criteria checks to execute code from the scanned tree inside a sandbox. Off by default."
     default: "false"
   criteria-python:
     description: "Python interpreter for test: criteria checks (for example python or .venv/bin/python). Defaults to python on PATH, then the guard interpreter."

@@ -250,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--baseline", help="accepted findings used by rule checks")
     c.add_argument("--config-from", metavar="DIR", help="trusted directory for the manifest, .tripwireignore and baseline")
     c.add_argument("--allow-exec", action="store_true",
-                   help="allow test/command checks to execute code from the scanned tree (default: refuse)")
+                   help="allow test/command checks to execute code from the scanned tree in a Linux sandbox (default: refuse)")
     c.add_argument("--python", metavar="EXE",
                    help="Python interpreter for test: checks (default: the interpreter running the guard)")
     c.set_defaults(func=cmd_criteria)
