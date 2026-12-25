@@ -151,6 +151,7 @@ the skill's method and `tripwire.fence` are for.
 - **Merge queues:** suppressions come from the merge group's base, not the change under test.
 - **Agent rules:** more download-and-execute spellings, fewer false positives, devcontainer commands.
 - **Fence:** Dutch negations. **Supply chain:** the guard's dependency is hash-pinned.
+- **Live red team:** promptfoo and garak installs use committed lockfiles; install steps run without the model key.
 - **Criteria sandbox:** `--allow-exec` checks run as a different user in Linux namespaces.
 
 See `docs/REVIEW-V4.md` and `docs/DECISIONS-V4.md`.

@@ -117,7 +117,7 @@ A broken `.mcp.json` yields a medium finding instead of being skipped, for the s
 So the model key is never available to untrusted code, and flaky model output never blocks a merge.
 
 ### E2. Every new action is pinned to a commit SHA and tools to exact versions
-The repo's own rules demand it, and the self-scan covers the new workflow. Transitive dependencies of `npx` and `pip install garak` are **not** locked; that is acceptable for a non-blocking job with a read-only token, but the model key is exposed to them. Use a low-limit, dedicated key.
+The repo's own rules demand it, and the self-scan covers the new workflow. Transitive dependencies of `npx` and `pip install garak` are **not** locked in 0.2.0. (Superseded in 0.4.0: C10 of `DECISIONS-V4.md` locks both trees and installs them before the key is in the step environment.)
 
 ### E3. Adapters live in `redteam/live/`
 Not `redteam/garak/`, which would shadow the real `garak` package when `redteam/run.py` puts `redteam/` on the import path.

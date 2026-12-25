@@ -1,6 +1,7 @@
+# Install pinned first from the repository root: npm ci --prefix redteam/live --ignore-scripts
 # Run from the repository root:
-#   PYTHONPATH=. npx promptfoo@0.128.0 eval -c redteam/live/promptfooconfig.yaml --no-cache
-# Control run (must fail more often):  TRIPWIRE_FENCE=off PYTHONPATH=. npx ... eval ...
+#   PYTHONPATH=. redteam/live/node_modules/.bin/promptfoo eval -c redteam/live/promptfooconfig.yaml --no-cache
+# Control run: TRIPWIRE_FENCE=off PYTHONPATH=. redteam/live/node_modules/.bin/promptfoo eval ...
 description: tripwire.fence against live prompt injection (positive controls included)
 prompts:
   - "{{document}}"
