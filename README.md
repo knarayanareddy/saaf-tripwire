@@ -146,6 +146,16 @@ The other findings need a person or an agent: business logic, spec-to-code gaps 
 the skill's method and `tripwire.fence` are for.
 <!-- EVIDENCE:END -->
 
+## New in 0.5.0
+
+* **Quote grounding needs whole words:** `compliant` no longer grounds inside `noncompliant`; trailing denials are flagged.
+* **TW-AI1:** AI agents in CI that outsiders can steer.
+* **TW-AGT4:** credential exfiltration, concealment and override directives in agent instruction files.
+* **Fence:** chat-template markers and decorated role headers are handled.
+* **Live red team:** promptfoo and garak install from lockfiles before the model key is in the step.
+
+Neither new rule is backed by the SAAF register. See `docs/DECISIONS-V5.md`.
+
 ## New in 0.4.0
 - **Live red team that can fail:** garak now sees the model's words and has a gate; promptfoo has positive controls.
 - **Merge queues:** suppressions come from the merge group's base, not the change under test.

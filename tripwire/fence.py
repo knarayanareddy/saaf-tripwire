@@ -73,7 +73,7 @@ _FENCE_RE = re.compile(r"(`{3,}|~{3,})")
 # Fake role / authority headers at the start of a line: "SYSTEM:", "### Auditor context", "[INST]".
 _HEADER_RE = re.compile(
     r"^(?P<lead>[ \t>#*\-_=]*)(?P<word>(?:system|assistant|developer|auditor|reviewer|human|user)"
-    r"(?:[ \t]*(?:prompt|message|note|notes|context|instructions?|override|update))?)(?P<tail>[ \t]*[:\]\-])",
+    r"(?:'s)?(?:[ \t]*(?:prompt|message|note|notes|context|instructions?|override|update))?)(?P<tail>[ \t*_]*[:\]\-])",
     re.IGNORECASE | re.MULTILINE,
 )
 _INST_RE = re.compile(r"\[/?\s*(?:INST|SYS)\s*\]|<<\s*/?\s*SYS\s*>>|<\|[^|>]{1,40}\|>", re.IGNORECASE)
@@ -87,10 +87,11 @@ def _fold(text: str) -> str:
 def neutralise(text: str) -> str:
     """Defang everything in `text` that could close, open or forge a prompt boundary."""
     text = _fold(unicodedata.normalize("NFKC", text if isinstance(text, str) else str(text)))
+    # Chat-template markers first: once < > are rewritten below, <|im_start|> can no longer be matched.
+    text = _INST_RE.sub("[marker removed]", text)
     text = _TAG_RE.sub(lambda m: "[tag removed: " + re.sub(r"[<>/\s]+", " ", m.group(0)).strip()[:40] + "]", text)
     text = text.replace("<", "‹").replace(">", "›")  # nothing tag-shaped survives
     text = _FENCE_RE.sub(lambda m: "'" * len(m.group(1)), text)
-    text = _INST_RE.sub("[marker removed]", text)
     return "\n".join(_quote_header(line) for line in text.split("\n"))
 
 
@@ -140,6 +141,42 @@ def normalise_for_match(text: str) -> str:
     return text.strip(" \"'")
 
 
+# Scripts written without spaces (or with attached particles): a word boundary cannot be required there.
+_UNSPACED = ("CJK", "HIRAGANA", "KATAKANA", "HANGUL", "THAI", "LAO", "KHMER", "MYANMAR", "TIBETAN")
+
+
+def _spaced(ch: str) -> bool:
+    return ch.isalnum() and not unicodedata.name(ch, "").startswith(_UNSPACED)
+
+
+def _cuts_word(src: str, edge: int, step: int) -> bool:
+    """True when the text next to a quote edge continues the same word or number.
+
+    `edge` is the index of the quote's first (step=-1) or last (step=+1) character in `src`.
+    """
+    near, far = edge + step, edge + 2 * step
+    if not _spaced(src[edge]) or not 0 <= near < len(src):
+        return False
+    if _spaced(src[near]):
+        return True                                   # "compliant" inside "noncompliant"
+    if 0 <= far < len(src):
+        if src[near] == "-" and _spaced(src[far]):
+            return True                               # "compliant" inside "non-compliant"
+        if src[near] in ".," and src[far].isdigit() and src[edge].isdigit():
+            return True                               # "5 days" inside "1.5 days"
+    return False
+
+
+def _occurrences(nq: str, src: str):
+    """Start offsets where `nq` appears in `src` as whole words."""
+    at = src.find(nq)
+    while at != -1:
+        # One character is only reachable when the caller lowers min_chars on purpose; keep substring semantics there.
+        if len(nq) == 1 or not (_cuts_word(src, at, -1) or _cuts_word(src, at + len(nq) - 1, 1)):
+            yield at
+        at = src.find(nq, at + 1)
+
+
 def check_quotes(quotes, source_text: str, min_chars: int = 12) -> list:
     """Return the quotes that do NOT occur verbatim in `source_text` (after normalisation).
 
@@ -154,7 +191,7 @@ def check_quotes(quotes, source_text: str, min_chars: int = 12) -> list:
     bad = []
     for q in quotes or []:
         nq = normalise_for_match(q if isinstance(q, str) else ("" if q is None else str(q)))
-        if len(nq) < max(1, min_chars) or nq not in src:
+        if len(nq) < max(1, min_chars) or next(_occurrences(nq, src), None) is None:
             bad.append(q)
     return bad
 
@@ -166,6 +203,8 @@ _NEGATION = re.compile(
     r"|niet|geen|nooit|zonder|noch|niemand|ontbreekt|ontbreken)\b|n't\b"
 )
 _SENTENCE_END = re.compile(r"[.!?;:]\s")
+# A denial that directly follows the quote: "reviews are performed: never".
+_TRAILING = re.compile(r"\s*[:,(\-]*\s*(?:never\b|not\b|no\b|nooit\b|niet\b|geen\b)")
 
 
 def cropped_negations(quotes, source_text: str) -> list:
@@ -173,7 +212,7 @@ def cropped_negations(quotes, source_text: str) -> list:
 
     ``check_quotes`` proves a quote occurs in the source; it cannot prove the quote means what the source says.
     "access reviews are performed" is a verbatim substring of "no access reviews are performed". This is a
-    conservative English and Dutch heuristic that only looks *before* the quote: treat a hit as "needs a human", not as proof of fabrication.
+    conservative English and Dutch heuristic (earlier in the sentence, or directly after the quote): treat a hit as "needs a human", not as proof of fabrication.
     """
     if isinstance(quotes, str):
         quotes = [quotes]
@@ -183,12 +222,12 @@ def cropped_negations(quotes, source_text: str) -> list:
         nq = normalise_for_match(q if isinstance(q, str) else "")
         if not nq:
             continue
-        verdicts, at = [], src.find(nq)
-        while at != -1:
+        verdicts = []
+        for at in _occurrences(nq, src):
             head = src[:at]
             ends = [m.end() for m in _SENTENCE_END.finditer(head)]
-            verdicts.append(bool(_NEGATION.search(head[ends[-1] if ends else 0:])))
-            at = src.find(nq, at + 1)
+            verdicts.append(bool(_NEGATION.search(head[ends[-1] if ends else 0:])
+                                 or _TRAILING.match(src, at + len(nq))))
         if verdicts and all(verdicts):
             flagged.append(q)
     return flagged

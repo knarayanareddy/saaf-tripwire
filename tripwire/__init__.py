@@ -1,2 +1,2 @@
 """SAAF Tripwire — one guard, three wrappers (CI check, reusable workflow, skill)."""
-__version__ = "0.4.0"
+__version__ = "0.5.0"

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 _M = {
     "TW-AGT1": ("CWE-829", "LLM03"), "TW-AGT2": ("CWE-829", "LLM06"), "TW-AGT3": ("CWE-451", "LLM01"),
+    "TW-AGT4": ("CWE-506", "LLM01"), "TW-AI1": ("CWE-1427", "LLM06"),
     "TW-CI1": ("CWE-829", "LLM03"), "TW-CI2": ("CWE-94", None), "TW-CI3": ("CWE-427", None),
     "TW-COV1": ("CWE-693", None), "TW-DEP1": ("CWE-1104", "LLM03"), "TW-FS1": ("CWE-59", None),
     "TW-GATE1": ("CWE-636", None), "TW-KEY1": ("CWE-200", "LLM02"), "TW-LLM1": ("CWE-1427", "LLM01"),
