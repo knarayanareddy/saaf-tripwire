@@ -41,6 +41,10 @@ jobs:
     uses: SAAF-Project/saaf-tripwire/.github/workflows/tripwire.yml@<release-sha>
     with: { tripwire-ref: "<release-sha>" }
 ```
+`SAAF-Project/saaf-tripwire` must be readable by the consuming repository. If it is not (it was not publicly
+readable when 0.4.0 was reviewed), use your own copy in `uses:` and pass `tripwire-repository`. With a merge
+queue, add `merge_group:` to the caller's `on:` and keep `fetch-depth: 0`.
+
 Already have findings you can't fix today? Accept them once and only fail on new ones:
 `tripwire scan . --write-baseline .tripwire-baseline.json`, then pass `baseline: .tripwire-baseline.json`.
 
@@ -141,6 +145,15 @@ Source: `docs/evidence/register-match.json` — 65 confirmed findings; 32 flagge
 The other findings need a person or an agent: business logic, spec-to-code gaps and LLM output trust are what
 the skill's method and `tripwire.fence` are for.
 <!-- EVIDENCE:END -->
+
+## New in 0.4.0
+- **Live red team that can fail:** garak now sees the model's words and has a gate; promptfoo has positive controls.
+- **Merge queues:** suppressions come from the merge group's base, not the change under test.
+- **Agent rules:** more download-and-execute spellings, fewer false positives, devcontainer commands.
+- **Fence:** Dutch negations. **Supply chain:** the guard's dependency is hash-pinned.
+- **Criteria sandbox:** `--allow-exec` checks run as a different user in Linux namespaces.
+
+See `docs/REVIEW-V4.md` and `docs/DECISIONS-V4.md`.
 
 ## New in 0.3.0
 - **Agent rules see more:** command-valued and endpoint-redirecting settings, Cursor hooks, Codex/Gemini MCP

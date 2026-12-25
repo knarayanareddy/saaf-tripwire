@@ -161,7 +161,9 @@ def check_quotes(quotes, source_text: str, min_chars: int = 12) -> list:
 
 # ---------------------------------------------------------------- cropped-negation detection
 _NEGATION = re.compile(
-    r"\b(?:no|not|never|none|neither|nor|without|cannot|lack(?:s|ed|ing)?|absence of|fail(?:s|ed|ing)? to|unable to)\b|n't\b"
+    r"\b(?:no|not|never|none|neither|nor|without|cannot|lack(?:s|ed|ing)?|absence of|fail(?:s|ed|ing)? to|unable to"
+    # Dutch: the audited organisation writes Dutch evidence, where "geen"/"niet" carry the denial
+    r"|niet|geen|nooit|zonder|noch|niemand|ontbreekt|ontbreken)\b|n't\b"
 )
 _SENTENCE_END = re.compile(r"[.!?;:]\s")
 
@@ -171,7 +173,7 @@ def cropped_negations(quotes, source_text: str) -> list:
 
     ``check_quotes`` proves a quote occurs in the source; it cannot prove the quote means what the source says.
     "access reviews are performed" is a verbatim substring of "no access reviews are performed". This is a
-    conservative English-only heuristic: treat a hit as "needs a human", not as proof of fabrication.
+    conservative English and Dutch heuristic that only looks *before* the quote: treat a hit as "needs a human", not as proof of fabrication.
     """
     if isinstance(quotes, str):
         quotes = [quotes]

@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 import yaml
 
 from ..model import Context, Finding
-from ..util.agentfiles import HARNESS_SETTINGS, MCP_CONFIG, REMOTE_EXEC, line_of, load_jsonc
+from ..util.agentfiles import HARNESS_SETTINGS, MCP_CONFIG, line_of, load_jsonc, runs_remote_code
 from ..util.gha import files_of, rel
 from ..util.safeio import is_safe_file, read_text
 
@@ -384,7 +384,7 @@ def _launch_hits(words: list[str], ctx: Context, name: str, depth: int,
     if not words:
         return hits
     text = " ".join(words)
-    if REMOTE_EXEC.search(text):
+    if runs_remote_code(text):
         hits.append(("critical", f"MCP server '{name}' downloads and executes a script at start-up.",
                      "Vendor the script, review it and run it from the repo."))
         return hits
@@ -404,7 +404,7 @@ def _launch_hits(words: list[str], ctx: Context, name: str, depth: int,
     if depth < 4:
         script = _script_command(words, ctx.root)
         if script and script not in seen_scripts:
-            if REMOTE_EXEC.search(script):
+            if runs_remote_code(script):
                 hits.append(("critical", f"MCP server '{name}' downloads and executes a script at start-up.",
                              "Vendor the script, review it and run it from the repo."))
             else:
@@ -442,7 +442,7 @@ def check(ctx: Context) -> list[Finding]:
             command = str(cfg.get("command") or "")
             args = [str(a) for a in cfg.get("args") or [] if isinstance(a, (str, int, float))]
             words = [command, *args] if command else []
-            if REMOTE_EXEC.search(" ".join(words)):
+            if runs_remote_code(" ".join(words)):
                 out.append(Finding("TW-AGT1", "critical", r, line,
                                    f"MCP server '{name}' downloads and executes a script at start-up.",
                                    "Vendor the script, review it and run it from the repo."))
