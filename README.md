@@ -76,8 +76,8 @@ criteria:
 python -P -m tripwire criteria . --file .tripwire/criteria.yml --allow-exec
 ```
 `rule` checks read the tree and honour `.tripwireignore`/`--baseline`. `test`/`command` checks execute code
-and are **refused** unless `--allow-exec` is passed; allowed checks run in a Linux sandbox (user, mount, PID
-and network namespaces plus `chroot`) and fail closed if the runner cannot provide it. The action mirrors
+and are **refused** unless `--allow-exec` is passed; allowed checks run in a Linux sandbox (user, mount, PID,
+IPC and network namespaces plus `chroot`) and fail closed if the runner cannot provide it. The action mirrors
 this with `criteria-exec` (default `false`) and runs `test` checks with `criteria-python` (see
 [docs/CRITERIA.md](docs/CRITERIA.md)). The verdict is text or `--format json --output verdict.json`: exit 0 pass, 1 fail, 2 guard error.
 The action exposes it as the `verdict` output and the reusable workflow publishes it as the

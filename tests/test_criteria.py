@@ -194,10 +194,96 @@ def test_sandbox_start_failure_fails_closed(tmp_path, monkeypatch):
 
 
 def test_sandbox_timeout_kills_the_check(tmp_path):
+    import time
+    import uuid
     root = _repo(tmp_path)
-    proc, err = sandbox.run([sys.executable, "-c", "import time; time.sleep(30)"], root,
+    marker = f"tw-timeout-{uuid.uuid4().hex}"
+    proc, err = sandbox.run([sys.executable, "-c", "import time; time.sleep(30)", marker], root,
                             env=criteria._child_env(), timeout=1)
     assert proc is None and "timed out after 1s" in err
+
+    def still_running() -> bool:
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                cmdline = (entry / "cmdline").read_bytes()
+            except OSError:
+                continue
+            if marker.encode() in cmdline:
+                return True
+        return False
+
+    time.sleep(0.2)
+    assert not still_running()
+
+
+def test_sandbox_has_a_private_ipc_namespace(tmp_path):
+    root = _repo(tmp_path)
+    proc, err = sandbox.run(
+        [sys.executable, "-c", "import os; print(os.readlink('/proc/self/ns/ipc'))"],
+        root, env=criteria._child_env(), timeout=20)
+    assert err is None and proc.returncode == 0
+    assert proc.stdout.strip() != os.readlink("/proc/self/ns/ipc")
+
+
+def test_sandbox_sets_no_new_privs(tmp_path):
+    root = _repo(tmp_path)
+    code = "print(next(l.split()[1] for l in open('/proc/self/status') if l.startswith('NoNewPrivs:')))"
+    proc, err = sandbox.run([sys.executable, "-c", code], root,
+                            env=criteria._child_env(), timeout=20)
+    assert err is None and proc.returncode == 0
+    assert proc.stdout.strip() == "1"
+
+
+def test_sandbox_runtime_mount_is_nosuid_and_nodev(tmp_path):
+    root = _repo(tmp_path)
+    code = "print(next(l.split()[3] for l in open('/proc/mounts') if l.split()[1] == '/usr'))"
+    proc, err = sandbox.run([sys.executable, "-c", code], root,
+                            env=criteria._child_env(), timeout=20)
+    assert err is None and proc.returncode == 0
+    flags = set(proc.stdout.strip().split(","))
+    assert {"ro", "nosuid", "nodev"} <= flags
+
+
+def test_sandbox_strips_setuid_bits_from_the_repo_copy(tmp_path):
+    root = _repo(tmp_path)
+    suid = root / "suid-file"
+    suid.write_text("#!/bin/sh\n")
+    suid.chmod(0o4755)
+    code = "import os; print(int(bool(os.stat('suid-file').st_mode & 0o4000)))"
+    _manifest(root, [{"id": "suid", "kind": "command",
+                      "value": f'"{sys.executable}" -c "{code}"'}])
+    v, code_rc = criteria.run(root, history=False, allow_exec=True)
+    assert code_rc == 0 and v["criteria"][0]["detail"] == "0"
+
+
+def test_timeout_wrapper_reports_timeout():
+    timeout_tool = sandbox._find_tool("timeout")
+    assert timeout_tool
+    out, err, rc, timed_out = sandbox._execute(
+        [timeout_tool, "-s", "KILL", "1s", sys.executable, "-c", "import time; time.sleep(30)"],
+        1, wrapper_timeout=True)
+    assert timed_out is True and rc in (124, 137, -9)
+
+
+def test_timeout_wrapper_does_not_misread_an_immediate_exit():
+    timeout_tool = sandbox._find_tool("timeout")
+    assert timeout_tool
+    out, err, rc, timed_out = sandbox._execute(
+        [timeout_tool, "5s", sys.executable, "-c", "raise SystemExit(124)"],
+        5, wrapper_timeout=True)
+    assert timed_out is False and rc == 124
+
+
+def test_status_file_refuses_a_symlink(tmp_path):
+    victim = tmp_path / "victim"
+    victim.write_text("keep")
+    link = tmp_path / "status"
+    link.symlink_to(victim)
+    with pytest.raises(FileExistsError):
+        sandbox._create_status(link)
+    assert victim.read_text() == "keep"
 
 
 def test_command_detail_is_secret_masked(tmp_path):

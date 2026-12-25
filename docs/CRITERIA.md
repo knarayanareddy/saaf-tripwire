@@ -145,26 +145,29 @@ checks you actually required; a doc that claims enforcement it does not have is 
 
 ## What `--allow-exec` protects
 `test:` and `command:` checks run code from the scanned tree, but they do **not** run as the same user as the
-guard. On Linux they run in a sandbox built from user, mount, PID and network namespaces plus `chroot`:
+guard. On Linux they run in a sandbox built from user, mount, PID, IPC and network namespaces plus `chroot`:
 
 - **Different user.** When the guard is unprivileged, the check is uid 0 inside its own user namespace. The
   host maps that uid back to the guard's uid, so the kernel grants no rights over host files. When the guard is
   root, the check is dropped to uid/gid 65534 (`nobody`) after the `chroot`, and the repository copy belongs to
   that uid.
-- **No host files.** The root is a temporary tree. The scanned tree is copied to `/work`; writes stay in that
-  copy and are discarded. `/usr`, `/etc`, the Python prefix and PATH directories are mounted read-only;
-  generic tool directories are not mounted whole. The host home directory, workspace outside the copy, and
-  `/proc` of host processes are not visible.
-- **No network.** The check gets a new network namespace with no external interfaces. Loopback is down.
+- **No host files.** The root is a temporary tree. The scanned tree is copied to `/work` and setuid/setgid
+  bits are stripped; writes stay in that copy and are discarded. `/usr`, `/etc`, the Python prefix and PATH
+  directories are mounted read-only with `nosuid,nodev`; generic tool directories are not mounted whole.
+  `PR_SET_NO_NEW_PRIVS` also blocks setuid binaries and file capabilities. The host home directory,
+  workspace outside the copy, and `/proc` of host processes are not visible.
+- **No shared IPC or network.** The check gets new IPC and network namespaces. SysV/POSIX IPC objects from
+  the host are not visible, the network has no external interfaces, and loopback is down.
 - **No inherited control.** The check does not receive the CI command files (`GITHUB_ENV`, `GITHUB_OUTPUT`,
   `GITHUB_PATH`, ...), `RUNNER_TEMP`, or credential-named variables. `HOME` and `TMPDIR` point at the private
   `/tmp`. Loader variables such as `LD_PRELOAD` and `PYTHONPATH` are removed.
 - **Fail closed.** This needs Linux with `unshare` (util-linux) and unprivileged user namespaces. Some
   hosts (including Ubuntu 24.04 and GitHub-hosted Ubuntu runners) block unprivileged user namespaces with
-  AppArmor. In that case, if passwordless `sudo` is available, the guard uses it only to start the fixed
-  sandbox helper as root; the helper mounts the same tree and drops the check to `nobody`. The temporary
-  tree is deleted with `sudo`. If neither path works, the criterion returns `error` with exit 2 and the
-  check does not run.
+  AppArmor. In that case, if passwordless `sudo` is available, the guard uses it only to run fixed,
+  root-owned tools and the fixed sandbox helper as root; the helper mounts the same tree and drops the
+  check to `nobody`. GNU `timeout` enforces the deadline inside the root command, and the temporary tree
+  is deleted with `sudo`. If neither path works, the criterion returns `error` with exit 2 and the check
+  does not run.
 
 It is a namespace sandbox, not a virtual machine or a separate container image; the check still shares the
 kernel. A passing check still decides its own exit code, so sign verdicts only for reviewed commits. If a
