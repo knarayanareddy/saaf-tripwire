@@ -166,7 +166,8 @@ def test_action_stages_the_guard_and_pins_its_dependency():
     run = install["run"]
     assert "cp -R" in run
     assert '"$TW_ACTION_PATH/"' not in run          # no build of the guard from source
-    assert 'PyYAML==6.0.2' in run and "--no-deps" in run
+    assert "--require-hashes -r" in run and "guard-requirements.txt" in run and "--no-deps" in run
+    assert "PyYAML==6.0.2" in (ROOT / "scripts" / "guard-requirements.txt").read_text()
     scan = [s for s in steps if s.get("id") == "scan"][0]
     assert scan["env"]["PYTHONPATH"].endswith("tripwire-lib")
     pyproject = (ROOT / "pyproject.toml").read_text()

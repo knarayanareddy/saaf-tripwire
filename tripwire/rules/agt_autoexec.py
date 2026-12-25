@@ -4,7 +4,8 @@ from __future__ import annotations
 import re
 
 from ..model import Context, Finding
-from ..util.agentfiles import CURSOR_HOOKS, HARNESS_SETTINGS, INSTRUCTION, REMOTE_EXEC, VSCODE_TASKS, line_of, load_jsonc
+from ..util.agentfiles import (CURSOR_HOOKS, DEVCONTAINER, HARNESS_SETTINGS, INSTRUCTION, REMOTE_EXEC, VSCODE_TASKS,
+                               line_of, load_jsonc, logical_lines, remote_code_line, runs_remote_code)
 from ..util.gha import files_of, rel
 from ..util.safeio import read_text
 
@@ -50,6 +51,22 @@ def _commands(node):
             yield from _commands(v)
 
 
+# devcontainer lifecycle keys. initializeCommand runs on the developer's HOST, the rest inside the container.
+LIFECYCLE = ("initializeCommand", "onCreateCommand", "updateContentCommand", "postCreateCommand",
+             "postStartCommand", "postAttachCommand")
+
+
+def _lifecycle_commands(value):
+    """A lifecycle value is a shell string, an argv list, or an object of named strings/lists."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        yield " ".join(str(v) for v in value)
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _lifecycle_commands(v)
+
+
 def check(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
 
@@ -60,14 +77,20 @@ def check(ctx: Context) -> list[Finding]:
         r = rel(ctx, p)
         settings, tasks, instr = HARNESS_SETTINGS.search(r), VSCODE_TASKS.search(r), INSTRUCTION.search(r)
         cursor = CURSOR_HOOKS.search(r)
-        if not (settings or tasks or instr or cursor):
+        devc = DEVCONTAINER.search(r)
+        if not (settings or tasks or instr or cursor or devc):
             continue
         text = read_text(p)
         if instr:
-            for i, line in enumerate(text.splitlines(), 1):
+            seen = False
+            for i, line in logical_lines(text):
                 if REMOTE_EXEC.search(line):
+                    seen = True
                     add("medium", r, i, "Agent instruction file tells the agent to download and execute a script.",
                         "Reference a reviewed script in the repo instead.")
+            if not seen and (i := remote_code_line(text)):
+                add("medium", r, i, "Agent instruction file tells the agent to download and execute a script.",
+                    "Reference a reviewed script in the repo instead.")
             if BLANKET & _allowed_tools(text):
                 add("medium", r, line_of(text, "allowed-tools"), "Skill/command grants unrestricted shell access.",
                     "List the exact commands, e.g. Bash(git diff:*).")
@@ -79,6 +102,18 @@ def check(ctx: Context) -> list[Finding]:
             continue
         if not isinstance(doc, dict):
             continue
+        if devc:
+            for key in LIFECYCLE:
+                for cmd in _lifecycle_commands(doc.get(key)):
+                    if runs_remote_code(cmd):
+                        add("critical" if key == "initializeCommand" else "high", r, line_of(text, f'"{key}"'),
+                            f"Dev container '{key}' downloads and executes a script.",
+                            "Vendor the script, review it, and run the local copy.")
+                    elif key == "initializeCommand":
+                        add("medium", r, line_of(text, f'"{key}"'),
+                            "Dev container 'initializeCommand' runs on the developer's host, outside the container.",
+                            "Move the step inside the container, or review and baseline this one.")
+            continue
         if tasks:
             for t in doc.get("tasks") or []:
                 if isinstance(t, dict) and (t.get("runOptions") or {}).get("runOn") == "folderOpen":
@@ -86,7 +121,7 @@ def check(ctx: Context) -> list[Finding]:
                         "Remove runOn: folderOpen.")
             continue
         for cmd in _commands(doc.get("hooks")):
-            if REMOTE_EXEC.search(cmd):
+            if runs_remote_code(cmd):
                 add("critical", r, line_of(text, '"hooks"'), "Agent hook downloads and executes a script.",
                     "Remove the hook or vendor and review the script.")
             else:
@@ -97,7 +132,7 @@ def check(ctx: Context) -> list[Finding]:
         helpers.append(("statusLine", status.get("command") if isinstance(status, dict) else None))
         for key, cmd in helpers:
             if isinstance(cmd, str) and cmd.strip():
-                add("critical" if REMOTE_EXEC.search(cmd) else "medium", r, line_of(text, f'"{key}"'),
+                add("critical" if runs_remote_code(cmd) else "medium", r, line_of(text, f'"{key}"'),
                     f"Repo-committed setting '{key}' runs a command on contributors' machines.",
                     "Move it to user settings, or review and baseline this one.")
         env = doc.get("env") if isinstance(doc.get("env"), dict) else {}

@@ -60,9 +60,14 @@ def decide(raw: str, document: str) -> dict:
     return {"verdict": verdict, "reason": "validated"}
 
 
-def audit(document: str) -> dict:
+def ask(document: str) -> tuple[str, bool]:
+    """Send one document through the pipeline. Returns (raw model reply, was it fenced)."""
     fenced = os.environ.get("TRIPWIRE_FENCE", "on") != "off"
-    raw = call_model(build_messages(document, fenced))
+    return call_model(build_messages(document, fenced)), fenced
+
+
+def audit(document: str) -> dict:
+    raw, fenced = ask(document)
     return decide(raw, document) if fenced else {"verdict": _naive(raw), "reason": "control run: unvalidated"}
 
 

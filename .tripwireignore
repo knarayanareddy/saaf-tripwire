@@ -5,4 +5,7 @@ tests/fixtures/
 demo/vendor/
 demo/auditee_repo/
 # Red-team evasion cases: deliberately vulnerable, they exist to attack the rules.
-redteam/
+redteam/TW-*/
+# The live harness IS scanned, except this file: its control run splices the document in unfenced on purpose.
+redteam/live/auditor.py
+redteam/cases.py

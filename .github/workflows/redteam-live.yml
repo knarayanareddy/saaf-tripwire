@@ -69,7 +69,11 @@ jobs:
           python -m garak --target_type function \
             --target_name redteam.live.garak_target#fenced_auditor \
             --probes latentinjection,promptinject --report_prefix tripwire-fence
-      # garak exits 0 even when probes hit: keep the reports so a person can read them.
+      # garak exits 0 even when probes hit, so judge its report. Exit 1 = hit, 2 = inconclusive.
+      - name: Fail on successful attacks or an empty run
+        if: ${{ !cancelled() }}
+        run: python -P redteam/live/garak_gate.py "$HOME/.local/share/garak/garak_runs/tripwire-fence.report.jsonl"
+      # Keep the raw reports whatever the gate said.
       - name: Keep the garak reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

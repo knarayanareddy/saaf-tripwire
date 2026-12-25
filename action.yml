@@ -1,5 +1,5 @@
 name: SAAF Tripwire
-description: One deterministic security guard built from a probe-backed audit of 50 SAAF repos. Scans the repo (and its git history), fails on findings at or above a threshold, and shows them inline on PRs via SARIF.
+description: One deterministic security guard built from a probe-backed audit of 45 SAAF repos. Scans the repo (and its git history), fails on findings at or above a threshold, and shows them inline on PRs via SARIF.
 branding:
   icon: shield
   color: red
@@ -61,10 +61,10 @@ runs:
         lib="$RUNNER_TEMP/tripwire-lib"
         rm -rf "$lib"; mkdir -p "$lib"
         cp -R "$TW_ACTION_PATH/tripwire" "$lib/"
-        # The engine's only third-party import is PyYAML (workflow parsing). Pin it explicitly:
+        # The engine's only third-party import is PyYAML (workflow parsing). Pin it by version AND hash:
         # `pip install .` with --no-deps shipped without it and crashed on a clean runner (TW-A8).
         "$RUNNER_TEMP/tripwire-venv/bin/python" -P -m pip install --quiet --disable-pip-version-check \
-          --no-deps "PyYAML==6.0.2"
+          --no-deps --only-binary=:all: --require-hashes -r "$TW_ACTION_PATH/scripts/guard-requirements.txt"
 
     - name: Scan
       id: scan
@@ -75,7 +75,8 @@ runs:
         TW_HISTORY: ${{ inputs.history }}
         TW_BASELINE: ${{ inputs.baseline }}
         TW_CRITERIA: ${{ inputs.criteria }}
-        TW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # A merge queue run tests not-yet-merged changes too, and it has its own base field.
+        TW_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         TW_ACTION_PATH: ${{ github.action_path }}
         PYTHONPATH: ${{ runner.temp }}/tripwire-lib
       # python -P: the scanned repo is the working directory; -P keeps it off sys.path so a planted

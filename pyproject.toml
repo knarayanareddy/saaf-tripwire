@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "saaf-tripwire"
 dynamic = ["version"]
-description = "SAAF Tripwire: one deterministic security guard built from a probe-backed audit of 50 SAAF repos."
+description = "SAAF Tripwire: one deterministic security guard built from a probe-backed audit of 45 SAAF repos."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
