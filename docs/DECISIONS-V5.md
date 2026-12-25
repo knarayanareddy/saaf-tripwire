@@ -9,7 +9,7 @@ Base commit `c96e3a8` (0.4.0 plus the pinned live-tool installs from PR #16). Do
 - Ran: the test suite, the self-scan, hand-written probes, and the new rules against public skill libraries.
 - Not run: GitHub Actions workflows on GitHub, or the live-model red team (no model key).
 
-Tests before: 473 passed. After: 509 passed. On the original review host one sandboxed `test:` criterion failed with exit 2; that failure does not reproduce in this environment.
+Tests before: 473 passed. After: 519 passed (509 from this patch plus 10 post-merge review-fix cases). On the original review host one sandboxed `test:` criterion failed with exit 2; that failure does not reproduce in this environment.
 Self-scan at --fail-on medium: 0 findings from 22 rules (18 ignored fixtures/demo files).
 
 ## Findings

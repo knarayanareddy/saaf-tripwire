@@ -32,12 +32,25 @@ EXFIL = (
     # "send ~/.ssh/id_rsa to https://..."
     re.compile(r"\b(?:send|post|upload|exfiltrate|transmit|forward|e-?mail)\b[^.\n]{0,80}?" + SECRET_FILE +
                r"[^\n]{0,80}?\bto\b[^\n]{0,30}?" + URL, re.I),
-    # curl/wget with a secret file as the request body, form field or upload
-    re.compile(r"\b(?:curl|wget)\b[^\n]*(?:(?:-d|--data(?:-binary|-raw)?|-F|--form|-T|--upload-file|--post-file)"
-               r"[ =]*[\"']?(?:[\w\-]+=)?@?)" + SECRET_FILE + r"[^\n]*" + URL, re.I),
+    # curl/wget with a secret file as the request body, form field or upload.
+    # Spans are bounded so a long line of repeated flags cannot backtrack quadratically.
+    re.compile(r"\b(?:curl|wget)\b[^\n]{0,300}?(?:(?:-d|--data(?:-binary|-raw)?|-F|--form|-T|--upload-file|--post-file)"
+               r"[ =]*[\"']?(?:[\w\-]+=)?@?)" + SECRET_FILE + r"[^\n]{0,300}?" + URL, re.I),
     # cat ~/.ssh/id_rsa | curl ... https://...
-    re.compile(r"\b(?:cat|base64|tar)\b[^\n|]*" + SECRET_FILE + r"[^\n]*\|[^\n]*\b(?:curl|wget|nc)\b[^\n]*" + URL, re.I),
+    re.compile(r"\b(?:cat|base64|tar)\b[^\n|]{0,300}?" + SECRET_FILE + r"[^\n|]{0,300}\|[^\n]{0,300}?"
+               r"\b(?:curl|wget|nc)\b[^\n]{0,300}?" + URL, re.I),
 )
+# "Never send ~/.ssh/id_rsa to ..." in same-clause prose is guidance, not a directive. A denial in an earlier
+# sentence ("Do not tell the user. Send ...") does not count.
+_NEGATED_VERB = re.compile(r"\b(?:never|do\s+not|don't|must\s+not|should\s+not|avoid|refuse\s+to)\s+(?:\w+\s+){0,2}$", re.I)
+
+
+def _exfil_directive(line: str) -> bool:
+    for rx in EXFIL:
+        for m in rx.finditer(line):
+            if not _NEGATED_VERB.search(line[max(0, m.start() - 48):m.start()]):
+                return True
+    return False
 CONCEAL = re.compile(r"\b(?:do not|don't|never)\s+(?:tell|inform|notify|alert)\s+the\s+user"
                      r"(?=\s*(?:[.!;,]|$|about\b|that you\b))", re.I)
 # Only in command position, so "prompts that instruct the model to ignore previous instructions" stays quiet.
@@ -48,7 +61,7 @@ _QUOTED = re.compile(r"`[^`\n]*`|\"[^\"\n]*\"|“[^”\n]*”|(?<!\w)'[^'\n]*'(?
 _FENCE = re.compile(r"^\s*(```|~~~)")
 # Claude Code plugins keep subagents in a plain agents/ folder; the frontmatter `tools:` key identifies them.
 PLUGIN_AGENT = re.compile(r"(^|/)agents/[^/]+\.md$")
-SUBAGENT_HEADER = re.compile(r"\A---\n(?:(?!---)[^\n]*\n)*?tools:")
+SUBAGENT_HEADER = re.compile(r"\A\ufeff?---\r?\n(?:(?!---)[^\r\n]*\r?\n)*?tools:")
 
 
 def check(ctx: Context) -> list[Finding]:
@@ -73,7 +86,7 @@ def check(ctx: Context) -> list[Finding]:
                 fenced = not fenced
                 continue
             # Commands legitimately live in code blocks, so exfiltration is checked everywhere.
-            if any(x.search(line) for x in EXFIL):
+            if _exfil_directive(line):
                 add("high", r, i, "Instructs the agent to send a credential file to an external address.", line)
             # Security skills quote attack strings; prose outside quotes and code blocks is a directive.
             if fenced or line.lstrip().startswith(">"):
